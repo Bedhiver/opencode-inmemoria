@@ -9,7 +9,7 @@ In OpenCode **2.3.0**, add the npm package to `plugins` in `~/.config/opencode/o
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["opencode-inmemoria@1.0.0"]
+  "plugins": ["opencode-inmemoria@1.0.1"]
 }
 ```
 
@@ -56,7 +56,7 @@ Inside a working copy, Git lists tracked and untracked, non-ignored paths; the b
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "opencode-inmemoria@1.0.0",
+      "package": "opencode-inmemoria@1.0.1",
       "options": { "memoryDirectory": "~/Documents/MyVault" }
     }
   ]
