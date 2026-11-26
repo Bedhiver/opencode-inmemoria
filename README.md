@@ -63,8 +63,6 @@ Inside a working copy, Git lists tracked and untracked, non-ignored paths; the b
 }
 ```
 
-For a single-file installation that needs options, put the updated bundle at e.g. `~/plugins/inmemoria/index.js` and use the absolute path to that **directory** as `package`. Remove the old automatically discovered copy when switching to the configured one.
-
 Open `~/Documents/MyVault` itself in Obsidian or Git. It can already contain personal notes, `.obsidian/` or `.git/`. New projects use this layout:
 
 ```text
@@ -99,12 +97,6 @@ Moving **the source checkout** is different from moving the vault. Git keys deri
 
 OpenCode's permission rules apply. The parent needs permission to launch `explore`, workers need `read` on their assigned sources, and the plugin asserts `inmemoria_read` and `inmemoria_write` against the project key. A denied permission, unavailable service, malformed worker report or unsupported checkout is reported rather than interpreted as successful coverage.
 
-## Alternative: share a single file
-
-From a source checkout, run `bun install --frozen-lockfile` and `bun run build`, then send `dist/inmemoria.js` to your colleague. The bundle includes the plugin's dependencies.
-
-The recipient places `inmemoria.js` in `~/.config/opencode/plugins/` (or `$XDG_CONFIG_HOME/opencode/plugins/` if configured). OpenCode discovers it automatically; use this method instead of adding the npm entry. To update, replace the file. For offline use, select a model available locally or on your internal network.
-
 ## Develop from source
 
 Use OpenCode **2.3.0**, its registered local background service, Git and **Bun 1.4.0 or newer**. From the source checkout:
@@ -122,12 +114,6 @@ To load your working copy, use its absolute directory path instead of the npm pa
   "plugins": ["/absolute/path/to/InMemoria"]
 }
 ```
-
-### TypeScript conventions
-
-Use TypeScript `private` members and `private readonly` for dependencies that stay fixed for the lifetime of an instance. Keep public workflow methods before private steps. Use `import type` for type-only dependencies and name data shapes with the `Type` suffix. Keep types local unless another module uses them.
-
-OpenCode tool arguments enter as `unknown`. Narrow them before passing a typed request to a workflow. Keep command names, Markdown paths and persisted field names stable when renaming internal members. Run `bun run check` to verify the strict compiler rules, including unchecked indexed access and missing returns.
 
 ## License
 
