@@ -1,0 +1,5 @@
+node_modules/
+/dist/
+.DS_Store
+/CODE_SIMPLICITY_REVIEW.md
+/CODE_SIMPLICITY_REVIEW.html

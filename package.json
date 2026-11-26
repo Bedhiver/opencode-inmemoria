@@ -1,0 +1,28 @@
+{
+  "name": "opencode-inmemoria",
+  "version": "1.0.0",
+  "description": "An OpenCode plugin that builds searchable Markdown memory from your codebase and the sessions you choose to save.",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "packageManager": "bun@1.4.0",
+  "engines": { "bun": ">=1.4.0" },
+  "files": ["src", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "bun build ./src/index.ts --target=bun --format=esm --packages=bundle --outfile=dist/inmemoria.js",
+    "check": "bun --bun tsc --noEmit"
+  },
+  "overrides": { "redis": "6.3.1" },
+  "dependencies": {
+    "@opencode/client": "2.3.0",
+    "@opencode/plugin": "2.3.0",
+    "proper-lockfile": "4.1.2",
+    "write-file-atomic": "7.0.1"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.0",
+    "@types/proper-lockfile": "^4.1.4",
+    "@types/write-file-atomic": "^4.0.3",
+    "typescript": "~6.0.0"
+  }
+}
