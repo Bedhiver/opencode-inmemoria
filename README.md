@@ -2,26 +2,55 @@
 
 **TL;DR:** InMemoria gives OpenCode a memory of the product, not just the codebase. It documents who uses the product, what they need, and which business rules the code implements. When your team explains why a workflow exists or why an idea was ruled out, `/inmemoria:memorize` keeps that reasoning available the next time you discuss a feature.
 
-## Installation
+## Human-friendly guide
 
-In OpenCode **2.3.0**, add the npm package to `plugins` in `~/.config/opencode/opencode.json` for all projects, or in the project's `opencode.json` for that project only. Keep any existing plugin entries.
+### Install and get started
 
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "plugins": ["opencode-inmemoria@1.0.1"]
-}
+1. Open `~/.config/opencode/opencode.json` to install the plugin for all projects, or `opencode.json` in a project to install it only there.
+2. Add `opencode-inmemoria@latest` to `plugins` and save the file. Keep any existing entries. The example stores your notes in `~/Documents/MyVault`; replace that path with your own folder or Obsidian vault, or omit `options` to use the default location.
+
+   ```json
+   {
+     "$schema": "https://opencode.ai/config.json",
+     "plugins": [
+       {
+         "package": "opencode-inmemoria@latest",
+         "options": { "memoryDirectory": "~/Documents/MyVault" }
+       }
+     ]
+   }
+   ```
+
+3. Open your project in OpenCode **2.3.0** and run `/inmemoria:build-memory`. Once it finishes, try asking “Who uses this project, and what do they use it for?” in a new session.
+
+### When does it remember something?
+
+**You choose which sessions to save.** OpenCode can read project memory during a conversation without a command. If you explain why your team abandoned a workflow, run `/inmemoria:memorize` in that session to keep the correction. If you skip it, the conversation does not change InMemoria's notes.
+
+| Command | What it does |
+| --- | --- |
+| `/inmemoria:build-memory` | Reads the project and creates its initial reference: what the product does, who uses it, and where to find the relevant code. |
+| `/inmemoria:memorize` | Saves a summary of the current session and updates the relevant project notes or initiatives. |
+
+### What does the memory look like?
+
+Each project gets a folder of **plain Markdown files**. Open `index.md` in any Markdown reader:
+
+```text
+projects/<project-name>/
+  index.md       Start here to find a note.
+  core/          What the team knows about the product and its code today.
+  initiatives/   Changes the team is considering or working on across sessions.
+  memories/      Summaries of the sessions you chose to save.
 ```
 
-## Quick start
+By default, the notes live under `~/.local/share/inmemoria/`. **You can choose your own folder**, including an existing **Obsidian vault**: set `memoryDirectory` to the vault's path (for example, `~/Documents/MyVault`). The notes appear under `projects/<project-name>/` alongside your own notes. No Obsidian plugin is required. See the [configuration example](#where-the-notes-live) or [move an existing vault](#moving-an-existing-vault).
 
-1. Open your project directory in OpenCode and run `/inmemoria:build-memory` to build its initial Markdown reference.
-2. In a new session, ask a project question such as “How does this application work?” OpenCode can consult the reference without a command.
-3. When a session uncovers something worth keeping, run `/inmemoria:memorize`. Ordinary conversations do not update project memory automatically.
+The notes are local files. The OpenCode model you select processes the source files during exploration and the session content during memorization.
 
-Notes are stored locally by default. The OpenCode model you select processes the source files during exploration and the session content during memorization. To choose a different vault, see [Where the notes live](#where-the-notes-live).
+## AI-friendly guide
 
-## How it works
+### How it works
 
 - **`/inmemoria:build-memory`** reads the selected project directory, including eligible uncommitted files. Explorers cite files by their assigned numbers; the plugin supplies paths relative to the selected root in accepted reports. A rejected report is retried independently, up to three attempts per lot, while other workers continue. If lots remain blocked, the command reports them without publishing an incomplete core. Running it again reuses accepted reports for unchanged lots. An examined lot needs no finding to count as read. The coverage note separates files read, partial reads, unread material, exclusions and unresolved questions. Once published, the initial core is not replaced by a repeated build.
 - **Ask a project question** in a new session. InMemoria starts with current knowledge and relevant initiatives and falls back to historical sessions or normal project tools. Reading does not create files.
@@ -33,7 +62,7 @@ Core notes answer independently useful questions. Local indexes link by the opti
 
 Exploration has a fixed limit of ten concurrent explorers. Each worker receives its file list privately, submits evidence through `inmemoria_submit_report`, and returns only a short status to the coordinator. A worker finishing without a saved report does not count as coverage. Detailed findings are available to the coordinator during synthesis.
 
-## Select a project root
+### Select a project root
 
 Place an empty regular file named `.inmemoria-root` in the directory you want a session to use. For example, run `touch Moonfen/.inmemoria-root` to share one memory across `Moonfen/pipelines/`, `Moonfen/warehouse/` and `Moonfen/contracts/`. The first two can be independent Git repositories and the third a plain directory. You can commit the marker to share the root choice; it contains no key, notes or storage settings.
 
@@ -45,18 +74,18 @@ With no declaration or existing memory, the fallback is the nearest Git working 
 
 Inside a working copy, Git lists tracked and untracked, non-ignored paths; the build reads their current contents. Outside Git, the build walks regular files, pruning known dependency and output directories, credential names, and most hidden entries. Authored files such as `contracts/schema.sql` remain eligible. Symlinks, binary content, recognized private key material, root markers and InMemoria's own data are excluded. A pruned directory appears once in coverage with its reason.
 
-## Where the notes live
+### Where the notes live
 
 **Default:** InMemoria keeps everything under `~/.local/share/inmemoria/` (or `$XDG_DATA_HOME/inmemoria/`). New notes use `projects/<project-name>/`. Checkpoints, locks, reports and pending publications use `runs/`. The source directory and Git working copies stay where they are.
 
-**One vault for every project (optional):** To set `memoryDirectory`, replace the InMemoria entry in your global `~/.config/opencode/opencode.json` with the object below. Use an absolute path or one starting with `~/`. A relative path such as `docs/memory` is rejected. Keep your other plugin entries:
+**One vault for every project (optional):** In your global `~/.config/opencode/opencode.json`, set `memoryDirectory` on the InMemoria entry as shown below. Use an absolute path or one starting with `~/`. A relative path such as `docs/memory` is rejected. Keep your other plugin entries:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
     {
-      "package": "opencode-inmemoria@1.0.1",
+      "package": "opencode-inmemoria@latest",
       "options": { "memoryDirectory": "~/Documents/MyVault" }
     }
   ]
@@ -81,7 +110,7 @@ Each project's index links to `core/`, `initiatives/` and `memories/`. The folde
 
 **Git sharing:** You can version the vault as one repository. To share only Markdown, ignore `runs/` and commit the complete `projects/<name>/` after publication finishes. A colleague selecting the same project name can search and read recognized notes without a local checkpoint. A valid core index and the generated `core/exploration-coverage.md` protect a published core from rebuilding; indexes created by `/inmemoria:memorize` alone do not. If you also transfer `runs/`, retain the matching notes and coordinate writes: syncing copies of a lock is not distributed locking.
 
-### Moving an existing vault
+#### Moving an existing vault
 
 1. Finish active memory commands and back up the vault. Move the **whole vault**, including `projects/` and `runs/`, or move those directories into an existing Obsidian vault. Use an unused destination for each directory; do not merge over another project's files.
 2. Set global `memoryDirectory` to the **new vault root**. Changing the setting alone never moves files.
@@ -97,7 +126,7 @@ Moving **the source checkout** is different from moving the vault. Git keys deri
 
 OpenCode's permission rules apply. The parent needs permission to launch `explore`, workers need `read` on their assigned sources, and the plugin asserts `inmemoria_read` and `inmemoria_write` against the project key. A denied permission, unavailable service, malformed worker report or unsupported checkout is reported rather than interpreted as successful coverage.
 
-## Develop from source
+### Develop from source
 
 Use OpenCode **2.3.0**, its registered local background service, Git and **Bun 1.4.0 or newer**. From the source checkout:
 
@@ -115,6 +144,6 @@ To load your working copy, use its absolute directory path instead of the npm pa
 }
 ```
 
-## License
+### License
 
 See [LICENSE](./LICENSE) for the Apache License 2.0 and the Commons Clause 1.0. These terms permit internal use, including by businesses, but do not grant the right to sell the software as defined by the Commons Clause.
