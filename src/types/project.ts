@@ -48,6 +48,10 @@ export type WorkRequestType =
   | ({ action: "draft" } & SubjectDraftType)
   | { action: "save"; title: string; summary: string; body: string }
   | { action: "reports" | "transcript"; offset: number }
+  | { action: "commits"; offset: number }
+  | { action: "changes"; commit: string; offset: number }
+  | { action: "diff"; commit: string; sourcePath: string; offset: number }
+  | { action: "source"; sourcePath: string; offset: number }
   | { action: "report"; lotId: string }
   | { action: "finish"; questions?: string[] }
   | { action: "archive"; notePath: string }

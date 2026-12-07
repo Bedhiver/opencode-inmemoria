@@ -31,6 +31,7 @@ export class SessionHistory {
   async readSessionTranscript(sessionId: string, cutoff: number): Promise<TranscriptEntryType[]> {
     const transcriptEntries: TranscriptEntryType[] = []
     let isCommandTurn = false
+    let isReviewTurn = false
     let messagePage = await this.requireConnectedClient().message.list({
       sessionID: sessionId, limit: 32, order: "asc"
     })
@@ -41,7 +42,15 @@ export class SessionHistory {
 
         if (message.time.created > cutoff) return transcriptEntries
 
-        if (message.type === "user") isCommandTurn = Boolean(message.metadata?.inmemoriaCommand)
+        if (message.type === "user") {
+          isCommandTurn = Boolean(message.metadata?.inmemoriaCommand)
+          isReviewTurn = isCommandTurn && typeof message.metadata?.inmemoriaReview === "string"
+        }
+
+        if (isReviewTurn) {
+          this.appendReviewReceiptTo(message, transcriptEntries)
+          continue
+        }
 
         if (!isCommandTurn) this.appendSubstantiveMessageTo(message, transcriptEntries)
 
@@ -55,6 +64,23 @@ export class SessionHistory {
         sessionID: sessionId, limit: 32, cursor: nextPageCursor
       })
     }
+
+  }
+
+  private appendReviewReceiptTo(message: SessionMessageInfo, transcriptAccumulator: TranscriptEntryType[]) {
+
+    if (message.type === "user") {
+      const request = `${message.text}\nComparison: ${message.metadata?.inmemoriaReview}`
+      transcriptAccumulator.push({ messageId: message.id, role: message.type, text: omitCredentials(request) })
+      return
+    }
+
+    if (message.type !== "assistant") return
+
+    const lastTool = message.content.findLastIndex(part => part.type === "tool")
+    const receipt = message.content.slice(lastTool + 1).filter(part => part.type === "text").map(part => part.text).join("\n")
+
+    if (receipt.trim()) transcriptAccumulator.push({ messageId: message.id, role: message.type, text: omitCredentials(receipt) })
 
   }
 

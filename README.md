@@ -30,7 +30,15 @@
 | Command | What it does |
 | --- | --- |
 | `/inmemoria:build-memory` | Reads the project and creates its initial reference: what the product does, who uses it, and where to find the relevant code. |
+| `/inmemoria:review-changes <commit or branch>` | Reads a local Git change, updates the affected notes, and links to what changed. |
 | `/inmemoria:memorize` | Saves a summary of the current session and updates the relevant project notes or initiatives. |
+
+Git resolves the commit or branch in your local repository before the AI reviews the code. For example:
+
+- `/inmemoria:review-changes a1b2c3d4` reviews one commit. An eight-character SHA prefix is enough if it is unique in your repository. If it is ambiguous, use more characters or the full SHA.
+- `/inmemoria:review-changes feature/export` reviews the commits on the local branch named `feature/export`. Use its exact name. You can stay on your current branch, even if `feature/export` has already been merged.
+
+If the reviewed code adds an export selection option, the command can update the existing export note to explain that exporting all records is still the default. The update is published immediately.
 
 ### What does the memory look like?
 
@@ -54,6 +62,7 @@ The notes are local files. The OpenCode model you select processes the source fi
 
 - **`/inmemoria:build-memory`** reads the selected project directory, including eligible uncommitted files. Explorers cite files by their assigned numbers; the plugin supplies paths relative to the selected root in accepted reports. A rejected report is retried independently, up to three attempts per lot, while other workers continue. If lots remain blocked, the command reports them without publishing an incomplete core. Running it again reuses accepted reports for unchanged lots. An examined lot needs no finding to count as read. The coverage note separates files read, partial reads, unread material, exclusions and unresolved questions. Once published, the initial core is not replaced by a repeated build.
 - **Ask a project question** in a new session. InMemoria starts with current knowledge and relevant initiatives and falls back to historical sessions or normal project tools. Reading does not create files.
+- **`/inmemoria:review-changes`** takes one commit SHA or local branch name. For a branch, it follows first-parent history from the recorded local creation point when that identifies a range. Otherwise it examines up to 32 recent first-parent commits and reports that the selection may include inherited history. Each patch is read at its commit; surrounding code is read at the pinned tip. In multi-repository projects invoke it from inside the intended repository. Only affected subject notes and their indexes are published; a later conversation can refine them with `/inmemoria:memorize`.
 - **`/inmemoria:memorize`** records the current session, then reconciles corrections, proposals, completed changes and abandoned initiatives. Evidence in the saved session can justify revising a rule or removing an entirely obsolete core note. Abandonment or a file missing on another branch is insufficient. Session and initiative history remain readable after removal. Run the command again for a dated revision or to resume interrupted reconciliation. A session with no project relevance gets only its own memory and index entry.
 
 Notes, workflow instructions and command summaries are in English. Local terms, identifiers and paths remain searchable. Authored source, including migrations, documentation and existing tests, is eligible for exploration. Identifiable credential files are excluded; workers and memory authors must omit credentials from other material as well.

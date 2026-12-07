@@ -15,9 +15,9 @@ class ReferenceDrafts {
     return fingerprintsByPath
   }
 
-  renderSubjectDraft(request: SubjectDraftType, command: "remember" | "build-memory") {
+  renderSubjectDraft(request: SubjectDraftType, command: "remember" | "build-memory" | "review-changes") {
     const isCorePath = projectNotes.isCoreSubjectPath(request.notePath)
-    const canDraftInitiative = command === "remember" && projectNotes.isActiveInitiativePath(request.notePath)
+    const canDraftInitiative = command !== "build-memory" && projectNotes.isActiveInitiativePath(request.notePath)
 
     if (!isCorePath && !canDraftInitiative) throw new Error("Invalid subject path for this command.")
 

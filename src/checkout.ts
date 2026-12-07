@@ -70,13 +70,21 @@ class ProjectCheckout {
     return { exclusions, lots, byteBudget, retained: files.length, map: checkoutMap }
   }
 
-  private async listSourceCandidates(project: ProjectHomeType) {
-    const candidates = new Map<string, string | undefined>()
+  historicalSourceExclusion(project: ProjectHomeType, sourcePath: string) {
+    return this.findExclusionReason(this.sourceScope(project), path.join(project.checkout, sourcePath), sourcePath)
+  }
+
+  private sourceScope(project: ProjectHomeType) {
     const memoryDirectories = [project.notesDirectory, path.join(project.storageDirectory, "projects"), path.join(project.storageDirectory, "runs")]
 
     if (project.storageDirectory.startsWith(project.checkout + path.sep)) memoryDirectories.push(project.storageDirectory)
 
-    const scope = { checkout: project.checkout, memoryDirectories }
+    return { checkout: project.checkout, memoryDirectories }
+  }
+
+  private async listSourceCandidates(project: ProjectHomeType) {
+    const candidates = new Map<string, string | undefined>()
+    const scope = this.sourceScope(project)
     const repository = await projectRoots.findEnclosingRepository(project.checkout)
 
     if (repository) {

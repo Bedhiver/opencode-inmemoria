@@ -34,8 +34,15 @@ export class ToolRequest {
       case "report":
         return { action, lotId: this.requiredText("lotId") }
       case "reports":
+      case "commits":
       case "transcript":
         return { action, offset: this.pageOffset() }
+      case "changes":
+        return { action, commit: this.requiredText("commit"), offset: this.pageOffset() }
+      case "diff":
+        return { action, commit: this.requiredText("commit"), sourcePath: this.requiredText("sourcePath"), offset: this.pageOffset() }
+      case "source":
+        return { action, sourcePath: this.requiredText("sourcePath"), offset: this.pageOffset() }
       case "archive":
         return { action, notePath: this.requiredText("notePath") }
       case "remove":
