@@ -3,7 +3,7 @@ import { lstat, readdir, realpath } from "node:fs/promises"
 import type { Dirent } from "node:fs"
 import path from "node:path"
 import { projectRoots } from "./project-roots.ts"
-import type { MemoryOptionsType, ProjectHomeType } from "./types/project.ts"
+import type { MemoryOptionsType, ProjectHomeType } from "../types/project.ts"
 
 type OwnedFileType = { path: string; bytes: number; digest: string }
 type InventoryCandidatesType = Map<string, string | undefined>

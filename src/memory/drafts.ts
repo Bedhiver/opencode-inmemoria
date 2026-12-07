@@ -1,7 +1,7 @@
 import { CryptoHasher } from "bun"
 import { projectStorage } from "./storage.ts"
 import { projectNotes } from "./notes.ts"
-import type { ProjectHomeType, SubjectDraftType } from "./types/project.ts"
+import type { ProjectHomeType, SubjectDraftType } from "../types/project.ts"
 
 class ReferenceDrafts {
   async readNoteFingerprints(project: ProjectHomeType) {

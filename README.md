@@ -137,6 +137,45 @@ OpenCode's permission rules apply. The parent needs permission to launch `explor
 
 ### Develop from source
 
+#### Finding your way around `src/`
+
+Start with the command you want to understand. Each command has a folder named after it. The shared folders answer three other questions: which project are we reading (`project/`), how are its notes stored (`memory/`), and how does OpenCode invoke the command (`opencode/`)?
+
+```text
+src/
+├── index.ts                   Plugin entry point
+├── briefs.ts                  Instructions for the AI
+├── privacy.ts                 Credential filtering
+│
+├── build-memory/              Build the initial reference
+│   ├── build.ts
+│   └── explorer-report.ts
+├── memorize/                  Learn from a conversation
+│   └── remember.ts
+├── review-changes/            Learn from a commit or branch
+│   ├── review-changes.ts
+│   └── review-revisions.ts
+│
+├── memory/                    Read and publish Markdown notes
+│   ├── notes.ts
+│   ├── drafts.ts
+│   ├── storage.ts
+│   └── markdown-homes.ts
+├── project/                   Find the project and its sources
+│   ├── project-roots.ts
+│   └── checkout.ts
+├── opencode/                  Connect commands, tools and sessions
+│   ├── commands.ts
+│   ├── tool-request.ts
+│   └── sessions.ts
+└── types/
+    └── project.ts             Shared project types
+```
+
+For example, to see what `/inmemoria:memorize` saves, start with [`memorize/remember.ts`](src/memorize/remember.ts). To see how typing that command starts the workflow, open [`opencode/commands.ts`](src/opencode/commands.ts). For the instructions the AI follows when deciding what belongs in a note, read [`briefs.ts`](src/briefs.ts).
+
+#### Running a local build
+
 Use OpenCode **2.3.0**, its registered local background service, Git and **Bun 1.4.0 or newer**. From the source checkout:
 
 ```sh

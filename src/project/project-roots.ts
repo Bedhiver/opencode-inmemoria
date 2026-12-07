@@ -1,8 +1,8 @@
 import { $, CryptoHasher } from "bun"
 import { lstat, realpath } from "node:fs/promises"
 import path from "node:path"
-import { markdownHomes } from "./markdown-homes.ts"
-import type { MemoryOptionsType, ProjectHomeType } from "./types/project.ts"
+import { markdownHomes } from "../memory/markdown-homes.ts"
+import type { MemoryOptionsType, ProjectHomeType } from "../types/project.ts"
 
 type DefaultVaultType = { directory: string; homes: Map<string, string> }
 

@@ -1,8 +1,8 @@
 import path from "node:path/posix"
 import { YAML } from "bun"
-import { omitCredentials } from "./privacy.ts"
+import { omitCredentials } from "../privacy.ts"
 import { projectStorage } from "./storage.ts"
-import type { NoteChangeType, NoteHeaderType, ProjectHomeType } from "./types/project.ts"
+import type { NoteChangeType, NoteHeaderType, ProjectHomeType } from "../types/project.ts"
 
 type SearchRequestType = { query: string; history?: boolean; offset: number }
 

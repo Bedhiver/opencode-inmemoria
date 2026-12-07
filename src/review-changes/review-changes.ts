@@ -1,8 +1,8 @@
-import { referenceDrafts } from "./drafts.ts"
-import { projectNotes } from "./notes.ts"
-import { projectStorage } from "./storage.ts"
+import { referenceDrafts } from "../memory/drafts.ts"
+import { projectNotes } from "../memory/notes.ts"
+import { projectStorage } from "../memory/storage.ts"
 import { ReviewRevisions } from "./review-revisions.ts"
-import type { CommandGrantType, WorkRequestType } from "./types/project.ts"
+import type { CommandGrantType, WorkRequestType } from "../types/project.ts"
 
 export class ChangeReview {
   private readonly revisions: ReviewRevisions

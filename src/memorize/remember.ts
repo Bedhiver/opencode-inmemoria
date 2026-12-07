@@ -1,8 +1,8 @@
-import { projectNotes } from "./notes.ts"
-import { projectStorage } from "./storage.ts"
-import { referenceDrafts } from "./drafts.ts"
-import type { SessionHistory } from "./sessions.ts"
-import type { CommandGrantType, NoteChangeType, TranscriptEntryType, WorkRequestType } from "./types/project.ts"
+import { projectNotes } from "../memory/notes.ts"
+import { projectStorage } from "../memory/storage.ts"
+import { referenceDrafts } from "../memory/drafts.ts"
+import type { SessionHistory } from "../opencode/sessions.ts"
+import type { CommandGrantType, NoteChangeType, TranscriptEntryType, WorkRequestType } from "../types/project.ts"
 import path from "node:path/posix"
 
 type PendingSessionRevisionType = {

@@ -4,7 +4,7 @@ import path from "node:path"
 import lockfile from "proper-lockfile"
 import writeAtomic from "write-file-atomic"
 import { markdownHomes } from "./markdown-homes.ts"
-import type { NoteChangeType, ProjectHomeType } from "./types/project.ts"
+import type { NoteChangeType, ProjectHomeType } from "../types/project.ts"
 
 type PublicationType = { changes: NoteChangeType[]; checkpointName: string; checkpoint: object; markdownHome?: string }
 

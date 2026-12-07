@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin"
-import { MemoryCommands } from "./commands.ts"
+import { MemoryCommands } from "./opencode/commands.ts"
 
 export default Plugin.define({
   id: "inmemoria",

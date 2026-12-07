@@ -1,8 +1,8 @@
 import { OpenCode } from "@opencode/client"
 import type { OpenCodeClient, SessionInfo, SessionMessageAssistantTool, SessionMessageInfo } from "@opencode/client"
 import { Service } from "@opencode/client/service"
-import { omitCredentials } from "./privacy.ts"
-import type { TranscriptEntryType } from "./types/project.ts"
+import { omitCredentials } from "../privacy.ts"
+import type { TranscriptEntryType } from "../types/project.ts"
 
 export class SessionHistory {
   private client?: OpenCodeClient

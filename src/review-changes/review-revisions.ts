@@ -2,10 +2,10 @@ import { execFile } from "node:child_process"
 import path from "node:path"
 import { realpath } from "node:fs/promises"
 import { promisify } from "node:util"
-import { projectCheckout } from "./checkout.ts"
-import { projectRoots } from "./project-roots.ts"
-import { omitCredentials } from "./privacy.ts"
-import type { ProjectHomeType, WorkRequestType } from "./types/project.ts"
+import { projectCheckout } from "../project/checkout.ts"
+import { projectRoots } from "../project/project-roots.ts"
+import { omitCredentials } from "../privacy.ts"
+import type { ProjectHomeType, WorkRequestType } from "../types/project.ts"
 
 const readGit = promisify(execFile)
 

@@ -1,4 +1,4 @@
-import type { WorkRequestType } from "./types/project.ts"
+import type { WorkRequestType } from "../types/project.ts"
 
 export class ToolRequest {
   private readonly fields: Record<string, unknown>

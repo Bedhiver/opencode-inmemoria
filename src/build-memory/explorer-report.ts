@@ -1,5 +1,5 @@
-import { omitCredentials } from "./privacy.ts"
-import type { ExplorerCoverageType, ExplorerFindingType } from "./types/project.ts"
+import { omitCredentials } from "../privacy.ts"
+import type { ExplorerCoverageType, ExplorerFindingType } from "../types/project.ts"
 
 type ReadingLotType = { lotId: string; paths: string[] }
 

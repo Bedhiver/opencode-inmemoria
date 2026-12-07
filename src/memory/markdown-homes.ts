@@ -4,7 +4,7 @@ import { homedir } from "node:os"
 import path from "node:path"
 import lockfile from "proper-lockfile"
 import writeAtomic from "write-file-atomic"
-import type { MemoryOptionsType, ProjectHomeType } from "./types/project.ts"
+import type { MemoryOptionsType, ProjectHomeType } from "../types/project.ts"
 
 class MarkdownHomes {
   async preferences(options: MemoryOptionsType) {
