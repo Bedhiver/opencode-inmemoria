@@ -7,21 +7,22 @@ import path from "node:path"
 import { projectCheckout } from "../project/checkout.ts"
 import { SessionHistory } from "./sessions.ts"
 import { InitialReference } from "../build-memory/build.ts"
+import { Quickstart } from "../quickstart/quickstart.ts"
 import { RememberedSession } from "../memorize/remember.ts"
 import { ChangeReview } from "../review-changes/review-changes.ts"
 import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
-import { buildBrief, publishedReferenceBrief, rememberBrief, retrievalBrief, reviewBrief } from "../briefs.ts"
+import { buildBrief, publishedReferenceBrief, quickstartBrief, rememberBrief, retrievalBrief, reviewBrief } from "../briefs.ts"
 import type { CommandGrantType, ExplorerCoverageType, WorkRequestType, ExplorerAccessType, ProjectHomeType } from "../types/project.ts"
 import { ToolRequest } from "./tool-request.ts"
 
 type ActiveCommandType = CommandGrantType & {
   status: "active"
-  command: "build-memory" | "remember" | "review-changes"
+  command: "build-memory" | "quickstart" | "remember" | "review-changes"
   coordinatorInstructions: string
   canAssignExplorers: boolean
   history: SessionHistory
-  workflow: InitialReference | RememberedSession | ChangeReview
+  workflow: InitialReference | Quickstart | RememberedSession | ChangeReview
   parentModel?: ModelRef
 }
 
@@ -66,6 +67,7 @@ export class MemoryCommands {
     await this.context.command.transform(editor => {
 
       editor.add({ name: "inmemoria:build-memory", description: "Build project memory or complete an older reference from retained evidence", execute: invocation => this.startCommand("build-memory", invocation) })
+      editor.add({ name: "inmemoria:quickstart", description: "Create a starter overview from a small selection of sources", execute: invocation => this.startCommand("quickstart", invocation) })
       editor.add({ name: "inmemoria:memorize", description: "Save this session and reconcile project knowledge", execute: invocation => this.startCommand("remember", invocation) })
       editor.add({ name: "inmemoria:review-changes", description: "Update project memory from a commit SHA or local branch name", execute: invocation => this.startCommand("review-changes", invocation) })
 
@@ -128,7 +130,9 @@ export class MemoryCommands {
 
     if (commandTurn?.status === "active" && await this.isInvokingTurn(commandTurn)) {
       commandTurn.parentModel = sessionContextTarget.model
-      const allowed = [tools.read.name, tools.search.name, tools.work.name]
+      const allowed = [tools.work.name]
+
+      if (commandTurn.command !== "quickstart") allowed.push(tools.read.name, tools.search.name)
 
       if (commandTurn.canAssignExplorers) allowed.push("subagent")
 
@@ -228,7 +232,13 @@ export class MemoryCommands {
     const workflow = this.createCommandWorkflow({ command, invocation, history }, grant)
     const commandEntry = await projectStorage.resumePublicationAndApplyCommandChange(project, () => this.requireInvokingProject(grant), async () => await workflow.begin())
     const isComplete = this.isCommandComplete(commandEntry)
-    const workflowBriefs = { "build-memory": "publishedReference" in commandEntry ? publishedReferenceBrief : buildBrief, remember: rememberBrief, "review-changes": reviewBrief }
+
+    if (command === "quickstart" && isComplete && "notePath" in commandEntry) {
+      await this.context.session.synthetic({ sessionID: session.id, delivery: invocation.delivery, resume: false, text: `Project orientation already exists: ${commandEntry.notePath}. No sources were read.` })
+      return
+    }
+
+    const workflowBriefs = { "build-memory": "publishedReference" in commandEntry ? publishedReferenceBrief : buildBrief, quickstart: quickstartBrief, remember: rememberBrief, "review-changes": reviewBrief }
     const instructions = isComplete ? "Report the command result briefly in English, including the resolved comparison if present." : workflowBriefs[command]
     const coordinatorInstructions = `${instructions}\nCite source paths relative to this project root: ${JSON.stringify(project.checkout)}. Invoking directory: ${JSON.stringify(session.location.directory)}.\nCommand entry: ${JSON.stringify(commandEntry)}\n${this.finalLinkInstructions(project)}`
     const commandTurn: ActiveCommandType | CompletedCommandType = isComplete
@@ -243,7 +253,7 @@ export class MemoryCommands {
           inmemoriaCommand: grant.commandId,
           ...("comparison" in commandEntry ? { inmemoriaReview: JSON.stringify(commandEntry.comparison) } : {})
         },
-        text: { "build-memory": "Build project memory", remember: "Memorize this session", "review-changes": `Review changes: ${invocation.prompt.text}` }[command]
+        text: { "build-memory": "Build project memory", quickstart: "Create a starter project overview", remember: "Memorize this session", "review-changes": `Review changes: ${invocation.prompt.text}` }[command]
       })
     } catch (error) {
 
@@ -255,13 +265,15 @@ export class MemoryCommands {
   }
 
   private createCommandWorkflow(entry: { command: ActiveCommandType["command"]; invocation: CommandInvocation; history: SessionHistory }, grant: CommandGrantType) {
+    const requireSourceRead = async (absolutePath: string) => {
+      await this.context.permission.assert({ sessionID: grant.session.id, agent: grant.session.agent, action: "read", resources: [absolutePath], save: [absolutePath] })
+    }
 
     switch (entry.command) {
       case "build-memory": return new InitialReference(this.context, grant)
+      case "quickstart": return new Quickstart(grant.project, requireSourceRead)
       case "remember": return new RememberedSession(grant, entry.history)
-      case "review-changes": return new ChangeReview(grant, entry.invocation.prompt.text, async absolutePath => {
-        await this.context.permission.assert({ sessionID: grant.session.id, agent: grant.session.agent, action: "read", resources: [absolutePath], save: [absolutePath] })
-      })
+      case "review-changes": return new ChangeReview(grant, entry.invocation.prompt.text, requireSourceRead)
     }
 
   }
@@ -311,6 +323,7 @@ export class MemoryCommands {
         if (this.isCommandComplete(progress) && this.findActiveCommand(session.id) === grant) {
           const summaryInstructions = {
             "build-memory": "Report the returned changes, map, coverage and limitations when present. Link only published notes.",
+            quickstart: "Link the starter note if present; otherwise explain why none was published.",
             remember: "Link the saved memory and notes actually changed. Report removed paths as text.",
             "review-changes": "Identify the repository and commits actually examined (first and last SHA and count for consecutive first-parent commits). Disclose the scope limitation if the branch start was not established and any omitted material. Link changedNotes with what changed, or say no notes changed."
           }[grant.command]

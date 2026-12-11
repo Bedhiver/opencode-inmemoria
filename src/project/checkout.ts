@@ -75,18 +75,31 @@ class ProjectCheckout {
     return this.findExclusionReason(this.sourceScope(project), path.join(project.checkout, sourcePath), sourcePath)
   }
 
+  async listCandidatePaths(project: ProjectHomeType) {
+    const candidates = await this.listSourceCandidates(project)
+    return [...candidates].filter(([, exclusion]) => !exclusion).map(([sourcePath]) => sourcePath)
+  }
+
   async readInventorySource(project: ProjectHomeType, sourcePath: string, offset: number) {
-    const inspection = await this.inspectSourceFile(project, sourcePath)
+    const page = await this.readCandidateSource(project, sourcePath, { offset })
 
-    if ("reason" in inspection) throw new Error(`Source unavailable: ${inspection.reason}.`)
+    if ("reason" in page) throw new Error(`Source unavailable: ${page.reason}.`)
 
-    const sourceBytes = await file(path.join(project.checkout, sourcePath)).bytes()
+    return page
+  }
+
+  async readCandidateSource(project: ProjectHomeType, sourcePath: string, selection: { offset: number; maximumFileBytes?: number }) {
+    const inspection = await this.inspectSourceFile(project, sourcePath, selection.maximumFileBytes)
+
+    if ("reason" in inspection) return inspection
+
+    const sourceBytes = await file(path.join(project.checkout, sourcePath)).slice(0, inspection.bytes + 1).bytes()
 
     if (CryptoHasher.hash("sha256", sourceBytes, "hex") !== inspection.digest) throw new Error("Source changed during inspection. Retry the read.")
 
     const sourceText = omitCredentials(new TextDecoder().decode(sourceBytes))
-    const end = offset + 16000
-    return { sourcePath, text: sourceText.slice(offset, end), next: end < sourceText.length ? end : null }
+    const end = selection.offset + 16000
+    return { sourcePath, text: sourceText.slice(selection.offset, end), next: end < sourceText.length ? end : null }
   }
 
   private sourceScope(project: ProjectHomeType) {
@@ -196,13 +209,15 @@ class ProjectCheckout {
     })
   }
 
-  private async inspectSourceFile(project: ProjectHomeType, sourcePath: string): Promise<{ reason: string } | Pick<OwnedFileType, "bytes" | "digest">> {
+  private async inspectSourceFile(project: ProjectHomeType, sourcePath: string, maximumFileBytes?: number): Promise<{ reason: string } | Pick<OwnedFileType, "bytes" | "digest">> {
     const absolutePath = path.join(project.checkout, sourcePath)
     const status = await this.workingCopyStatus(absolutePath)
 
     if (!status) return { reason: "absent from working copy" }
 
     if (!status.isFile() || await realpath(absolutePath) !== absolutePath) return { reason: "link or non-regular file" }
+
+    if (maximumFileBytes !== undefined && status.size > maximumFileBytes) return { reason: "too large for the starter sample" }
 
     const contentHasher = new CryptoHasher("sha256")
     const decoder = new TextDecoder("latin1")

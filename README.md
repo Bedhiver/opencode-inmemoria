@@ -21,7 +21,9 @@
    }
    ```
 
-3. Open your project in OpenCode **2.3.0** and run `/inmemoria:build-memory`. Once it finishes, try asking “Who uses this project, and what do they use it for?” in a new session.
+3. Open your project in OpenCode **2.3.0**. Start with `/inmemoria:quickstart` for a low-cost introduction, or `/inmemoria:build-memory` for a full exploration. Once it finishes, try asking “What is this project for, and where should I start reading?” in a new session.
+
+**On a small budget?** `quickstart` creates one short note with the project's purpose, an annotated map, useful entry points and the limits of what was examined. As you work, use `/inmemoria:memorize` to add the rules and decisions your team actually discusses. A full build is optional: you can request it later without deleting the starter note or the knowledge added in the meantime.
 
 ### When does it remember something?
 
@@ -29,6 +31,7 @@
 
 | Command | What it does |
 | --- | --- |
+| `/inmemoria:quickstart` | Creates `core/overview.md` from a small source sample in the current session. If the project already has an orientation, it skips the read and makes no model request. |
 | `/inmemoria:build-memory` | Builds the initial project reference and its annotated map. On an older memory, adds a missing map and uses retained reports to fill gaps in business answers. |
 | `/inmemoria:review-changes <commit or branch>` | Reads a local Git change, updates the affected notes, and links to what changed. |
 | `/inmemoria:memorize` | Saves a summary of the current session and updates the relevant project notes or initiatives. |
@@ -60,6 +63,7 @@ The notes are local files. The OpenCode model you select processes the source fi
 
 ### How it works
 
+- **`/inmemoria:quickstart`** lists candidate paths locally and prioritizes a root README, a manifest and likely entry points. It skips files larger than 1 MiB and sends at most six excerpts, up to 2,000 UTF-8 bytes each and 10,000 bytes of source text in total. This bounds the source sample, not the total billed tokens: conversation history, instructions, tool metadata and the reply also count. No explorer sessions, historical build reports or background build are involved. The note lists the selected files and identifies partial reads. Only a full build publishes `core/exploration-coverage.md`.
 - **`/inmemoria:build-memory`** reads the selected project directory, including eligible uncommitted files. Explorers cite files by their assigned numbers; the plugin supplies paths relative to the selected root in accepted reports. A rejected report is retried independently, up to three attempts per lot, while other workers continue. If lots remain blocked, the command reports them without publishing an incomplete core. Running it again reuses accepted reports for unchanged lots. An examined lot needs no finding to count as read. The coverage note separates files read, partial reads, unread material, exclusions and unresolved questions. Once published, the initial core is not replaced by a repeated build.
 - **Ask a project question** in a new session. InMemoria starts with current knowledge and relevant initiatives and falls back to historical sessions or normal project tools. Reading does not create files.
 - **`/inmemoria:review-changes`** takes one commit SHA or local branch name. For a branch, it follows first-parent history from the recorded local creation point when that identifies a range. Otherwise it examines up to 32 recent first-parent commits and reports that the selection may include inherited history. Each patch is read at its commit; surrounding code is read at the pinned tip. In multi-repository projects invoke it from inside the intended repository. Only affected subject notes and their indexes are published; a later conversation can refine them with `/inmemoria:memorize`.
@@ -73,6 +77,8 @@ During the same exploration, findings can flag **business questions**, such as w
 
 Running `/inmemoria:build-memory` on an older published reference also checks for missing business answers if the complete local reports from that checkout are still in `runs/`. It classifies those reports once, consults current sources for changed lots and fills gaps without rebuilding the initial reference. Interrupted work can resume. Without matching reports it reports that limitation; it does not launch a new exploration. Once the upgrade finishes, repeat invocations skip it. Use `/inmemoria:review-changes` for subsequent code changes.
 
+**A long repair can span several sessions.** If the conversation fills up, interrupt it and run `/inmemoria:build-memory` in a fresh session in the same checkout and vault. `runs/<project-key>/reference-update.json` records which retained reports have already been classified. Those classifications are reused; saved answers and drafts also resume when the source inventory and notes still match.
+
 Core notes answer independently useful questions. Local indexes link by the optional `question` in a note's header, falling back to the title for older notes. The core index points to its immediate subjects and areas rather than listing every nested note. Projects can document evidenced decisions and operating procedures without creating a mandatory folder tree.
 
 Exploration has a fixed limit of ten concurrent explorers. Each worker receives its file list privately, submits evidence through `inmemoria_submit_report`, and returns only a short status to the coordinator. A worker finishing without a saved report does not count as coverage. Detailed findings are available to the coordinator during synthesis.
@@ -81,7 +87,7 @@ Exploration has a fixed limit of ten concurrent explorers. Each worker receives 
 
 Place an empty regular file named `.inmemoria-root` in the directory you want a session to use. For example, run `touch Moonfen/.inmemoria-root` to share one memory across `Moonfen/pipelines/`, `Moonfen/warehouse/` and `Moonfen/contracts/`. The first two can be independent Git repositories and the third a plain directory. You can commit the marker to share the root choice; it contains no key, notes or storage settings.
 
-Read, search, `/inmemoria:memorize` and `/inmemoria:build-memory` look upward from the invoking session's real directory. **The nearest directory with a marker or existing memory wins**, even across a Git boundary. Evidence includes a registered project directory, a legacy key-based `index.md`, a `build.json` checkpoint (including an unfinished build), or a pending `publication.json` journal. A shared vault or matching display name alone does not select a source root: mark a plain or multi-repository root when sharing notes without its registry. Discovery creates nothing and never recovers a journal.
+Read, search, `/inmemoria:quickstart`, `/inmemoria:memorize` and `/inmemoria:build-memory` look upward from the invoking session's real directory. **The nearest directory with a marker or existing memory wins**, even across a Git boundary. Evidence includes a registered project directory, a legacy key-based `index.md`, a `build.json` checkpoint (including an unfinished build), or a pending `publication.json` journal. A shared vault or matching display name alone does not select a source root: mark a plain or multi-repository root when sharing notes without its registry. Discovery creates nothing and never recovers a journal.
 
 From `warehouse/models/`, a `.git` entry alone does not override `Moonfen/`. To give `warehouse/` its own memory, run `touch Moonfen/warehouse/.inmemoria-root` before invoking a memory command. Existing warehouse notes already qualify without the marker. Selecting a nested memory does not move notes from the parent. A build explicitly targeting the parent still inventories eligible sources in both repositories.
 
@@ -156,6 +162,8 @@ src/
 ├── build-memory/              Build the initial reference
 │   ├── build.ts
 │   └── explorer-report.ts
+├── quickstart/                Create a starter overview from a small sample
+│   └── quickstart.ts
 ├── memorize/                  Learn from a conversation
 │   └── remember.ts
 ├── review-changes/            Learn from a commit or branch
