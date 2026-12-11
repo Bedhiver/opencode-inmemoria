@@ -1,5 +1,4 @@
 import path from "node:path"
-import { projectMap } from "../build-memory/project-map.ts"
 import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
 import { projectCheckout } from "../project/checkout.ts"
@@ -51,7 +50,7 @@ export class Quickstart {
 
     }
 
-    return projectMap.findNotePath(coreNotes)
+    return projectNotes.findProjectMapPath(coreNotes)
   }
 
   private async readStarterSources() {
@@ -132,7 +131,7 @@ export class Quickstart {
 
     if (request.notePath !== this.overviewPath || request.type !== "overview" || !this.excerpts.length) throw new Error("Read the starter sources, then draft core/overview.md with type overview.")
 
-    if (!projectMap.hasAnnotatedTree(request.body)) throw new Error("Include a short annotated ASCII tree under ## Project map.")
+    if (!projectNotes.hasProjectMap(request.body)) throw new Error("Include a short annotated ASCII tree under ## Project map.")
 
     const existingNote = await this.findExistingOrientationPath()
 

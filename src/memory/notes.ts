@@ -57,6 +57,34 @@ class ProjectNotes {
     return /^core\/(?:[\w-]+\/)*[\w-]+\.md$/.test(notePath)
   }
 
+  hasProjectMap(markdown: string) {
+    const tree = /^## Project map\r?\n\s*```(?:text|plaintext)?\r?\n([\s\S]*?)^```\s*$/m.exec(markdown)?.[1]
+    return Boolean(tree && /^[ |]*(?:\|-- |`-- )\S/m.test(tree))
+  }
+
+  findProjectMapPath(notes: Map<string, string>) {
+
+    for (const notePath of [...notes.keys()].sort()) {
+
+      if (this.isCoreSubjectPath(notePath) && this.hasProjectMap(notes.get(notePath) ?? "")) return notePath
+
+    }
+
+    return undefined
+  }
+
+  async prepareProjectMapIndexChange(project: ProjectHomeType, mapPath: string): Promise<NoteChangeType | undefined> {
+    const rootIndex = await projectStorage.readNote(project, "index.md")
+    const firstEntry = rootIndex?.match(/^## Where to look\r?\n\s*(.+)$/m)?.[1]?.trimEnd()
+
+    if (firstEntry === this.projectMapEntry(mapPath)) return
+
+    const notes = await projectStorage.listNotes(project)
+    const scope = this.describeFolderScope(".", new Map())
+    const markdown = this.renderFolderIndex(".", notes, { ...scope, title: `${project.displayName}: ${scope.title}` })
+    return ["index.md", markdown]
+  }
+
   bodyWithoutHeader(markdown: string) {
     return markdown.replace(/^---\r?\n.*?\r?\n---\r?\n/s, "")
   }
@@ -197,13 +225,21 @@ class ProjectNotes {
     for (const folder of foldersWithChildrenFirst) {
       const scope = this.describeFolderScope(folder, coreAreaExamples)
       const title = folder === "." ? `${displayName}: ${scope.title}` : scope.title
-      const entries = this.buildNavigationEntries(folder, notesTarget)
-      const navigation = entries.length ? entries.join("\n") : "No notes yet."
-      const body = `# ${title}\n\n## Scope\n\n${scope.summary}\n\n## Where to look\n\n${navigation}`
-      const indexMarkdown = this.render({ type: "index", title, summary: scope.summary }, body)
+      const indexMarkdown = this.renderFolderIndex(folder, notesTarget, { title, summary: scope.summary })
       notesTarget.set(path.join(folder, "index.md"), indexMarkdown)
     }
 
+  }
+
+  private renderFolderIndex(folder: string, notes: Map<string, string>, scope: { title: string; summary: string }) {
+    const entries = this.buildNavigationEntries(folder, notes)
+    const navigation = entries.length ? entries.join("\n") : "No notes yet."
+    const body = `# ${scope.title}\n\n## Scope\n\n${scope.summary}\n\n## Where to look\n\n${navigation}`
+    return this.render({ type: "index", ...scope }, body)
+  }
+
+  private projectMapEntry(mapPath: string) {
+    return `- [Project map](${mapPath}#project-map)`
   }
 
   private buildExampleSummariesByCoreArea(notes: Map<string, string>) {
@@ -229,6 +265,13 @@ class ProjectNotes {
 
   private buildNavigationEntries(folder: string, notes: Map<string, string>) {
     const entries = []
+
+    if (folder === ".") {
+      const mapPath = this.findProjectMapPath(notes)
+
+      if (mapPath) entries.push(this.projectMapEntry(mapPath))
+
+    }
 
     for (const [notePath, markdown] of [...notes].sort(([first], [second]) => first.localeCompare(second))) {
       const reference = path.relative(folder, notePath)

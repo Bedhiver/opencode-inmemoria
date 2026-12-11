@@ -71,7 +71,9 @@ The notes are local files. The OpenCode model you select processes the source fi
 
 Notes, workflow instructions and command summaries are in English. Local terms, identifiers and paths remain searchable. Authored source, including migrations, documentation and existing tests, is eligible for exploration. Identifiable credential files are excluded; workers and memory authors must omit credentials from other material as well.
 
-Core includes a short **Project map**: an annotated ASCII tree of the main directories and useful entry points, based on the code read during exploration. For an older published memory, run `/inmemoria:build-memory` again to add the missing map. It reuses matching reports or reads selected current entry points, including for Markdown-only vaults. The original exploration coverage and other subjects are preserved. `/inmemoria:review-changes` updates the map for relevant Git changes; `/inmemoria:memorize` does so for structural changes established as completed in the session.
+Open the project's `index.md` and select **Project map**, the first link under **Where to look**. It jumps to the annotated ASCII tree in the note that contains it, even when that note has a different title.
+
+For an older published memory that already has the tree, run `/inmemoria:build-memory` once to add the missing shortcut. That invocation updates only the main index, without reading project sources or reviewing old reports. If the tree itself is missing, the command reuses matching reports or reads selected current entry points, including for Markdown-only vaults. `/inmemoria:review-changes` updates the map for relevant Git changes; `/inmemoria:memorize` does so for structural changes established as completed in the session.
 
 During the same exploration, findings can flag **business questions**, such as what happens to related records when a category is deleted. Before publication each flagged question needs an answer passage in a core note, or an explicit explanation of the uncertainty. Several findings can share one answer. The plugin checks that the quoted passage exists; the model judges whether it explains the rule.
 

@@ -5,7 +5,6 @@ import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
 import { projectCheckout } from "../project/checkout.ts"
 import type { BusinessQuestionProgressType, CommandGrantType, FindingReportType, QuestionReviewRequestType, WorkRequestType } from "../types/project.ts"
-import { projectMap } from "./project-map.ts"
 import { BusinessQuestions } from "./business-questions.ts"
 
 type RetainedBuildType = {
@@ -39,10 +38,22 @@ export class PublishedReferenceUpdate {
 
   constructor(private readonly grant: CommandGrantType, private readonly requireSourceRead: (absolutePath: string) => Promise<void>) {}
 
-  async begin(previous: RetainedBuildType | null) {
+  async begin() {
     const project = this.grant.project
     const saved = await projectStorage.readState<UpdateCheckpointType>(project, "reference-update")
-    const mapPath = projectMap.findNotePath(await projectStorage.listNotes(project, "core"))
+    const mapPath = projectNotes.findProjectMapPath(await projectStorage.listNotes(project, "core"))
+
+    if (mapPath) {
+      const indexChange = await projectNotes.prepareProjectMapIndexChange(project, mapPath)
+
+      if (indexChange) {
+        await projectStorage.publish(project, { changes: [indexChange], checkpointName: "reference-update", checkpoint: saved ?? {} })
+        return { done: true, mapPath, changed: ["index.md"], message: "Added the Project map shortcut to the main index." }
+      }
+
+    }
+
+    const previous = await projectStorage.readState<RetainedBuildType>(project, "build")
     const matchingBuild = this.hasCompleteReports(previous) ? previous : null
     const alreadyReviewed = matchingBuild?.businessQuestionsReviewed || (matchingBuild && saved?.reviewedBuildId === matchingBuild.buildId)
     this.reviewQuestions = Boolean(matchingBuild && !alreadyReviewed)
@@ -94,7 +105,7 @@ export class PublishedReferenceUpdate {
       case "draft": {
         const markdown = referenceDrafts.renderSubjectDraft(request, "build-memory")
 
-        if (!this.reviewQuestions && !projectMap.hasAnnotatedTree(markdown)) throw new Error("Include the annotated ASCII tree in the Project map section.")
+        if (!this.reviewQuestions && !projectNotes.hasProjectMap(markdown)) throw new Error("Include the annotated ASCII tree in the Project map section.")
 
         drafts[request.notePath] = markdown
         await projectStorage.saveState(this.grant.project, "reference-update", activeUpdate)
@@ -200,7 +211,7 @@ export class PublishedReferenceUpdate {
       revised.set(notePath, markdown)
     }
 
-    const mapPath = projectMap.findNotePath(revised)
+    const mapPath = projectNotes.findProjectMapPath(revised)
 
     if (!mapPath) throw new Error("Draft the missing project map before publishing.")
 

@@ -8,7 +8,6 @@ import { referenceDrafts } from "../memory/drafts.ts"
 import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
 import { explorerReportReader } from "./explorer-report.ts"
-import { projectMap } from "./project-map.ts"
 import { PublishedReferenceUpdate } from "./published-reference.ts"
 import { BusinessQuestions } from "./business-questions.ts"
 import type { BusinessQuestionProgressType, ChildReportRequestType, CommandGrantType, ExplorerAccessType, ExplorerCoverageType, FindingReportType, ExplorerSubmissionType, QuestionReviewRequestType, WorkRequestType } from "../types/project.ts"
@@ -52,14 +51,15 @@ export class InitialReference {
 
   async begin() {
     const { project, session, commandId } = this.grant
-    const previous = await projectStorage.readState<BuildCheckpointType>(project, "build")
 
     if (await this.hasPublishedCoverage()) {
       this.publishedUpdate = new PublishedReferenceUpdate(this.grant, async absolutePath => {
         await this.context.permission.assert({ sessionID: session.id, agent: session.agent, action: "read", resources: [absolutePath], save: [absolutePath] })
       })
-      return this.publishedUpdate.begin(previous)
+      return this.publishedUpdate.begin()
     }
+
+    const previous = await projectStorage.readState<BuildCheckpointType>(project, "build")
 
     if (previous?.completed) throw new Error("The build completed but its published reference is missing. Restore the matching notes.")
 
@@ -413,7 +413,7 @@ export class InitialReference {
 
     if (!hasBusinessReference || !hasTechnicalReference) throw new Error("Draft both business and technical reference notes before publishing.")
 
-    if (!projectMap.findNotePath(edits)) throw new Error("Draft a source-backed Project map before publishing.")
+    if (!projectNotes.findProjectMapPath(edits)) throw new Error("Draft a source-backed Project map before publishing.")
 
     await referenceDrafts.requireUnchanged(project, build.baseline, [...edits.keys(), "core/exploration-coverage.md"])
     const coverageByStatus: Record<ExplorerCoverageType["status"], ExplorerCoverageType[]> = {
