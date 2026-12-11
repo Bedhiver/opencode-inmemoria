@@ -11,7 +11,7 @@ import { RememberedSession } from "../memorize/remember.ts"
 import { ChangeReview } from "../review-changes/review-changes.ts"
 import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
-import { buildBrief, rememberBrief, retrievalBrief, reviewBrief } from "../briefs.ts"
+import { buildBrief, publishedReferenceBrief, rememberBrief, retrievalBrief, reviewBrief } from "../briefs.ts"
 import type { CommandGrantType, ExplorerCoverageType, WorkRequestType, ExplorerAccessType, ProjectHomeType } from "../types/project.ts"
 import { ToolRequest } from "./tool-request.ts"
 
@@ -19,6 +19,7 @@ type ActiveCommandType = CommandGrantType & {
   status: "active"
   command: "build-memory" | "remember" | "review-changes"
   coordinatorInstructions: string
+  canAssignExplorers: boolean
   history: SessionHistory
   workflow: InitialReference | RememberedSession | ChangeReview
   parentModel?: ModelRef
@@ -45,7 +46,7 @@ const tools = {
     name: "inmemoria_work",
     description: "Advance the invoking explicit InMemoria command. Follow the command instructions for each action.",
     properties: {
-      action: { enum: ["next", "bind", "report", "reports", "transcript", "commits", "changes", "diff", "source", "save", "draft", "archive", "remove", "finish"] satisfies WorkRequestType["action"][] },
+      action: { enum: ["next", "bind", "report", "reports", "paths", "transcript", "commits", "changes", "diff", "source", "save", "draft", "archive", "remove", "finish"] satisfies WorkRequestType["action"][] },
       sourcePath: textField, commit: textField,
       offset: offsetField, lotId: textField, childSessionId: textField, notePath: textField, type: textField,
       title: textField, summary: textField, question: textField, body: textField, evidence: textField, aliases: textsField, questions: textsField
@@ -127,7 +128,7 @@ export class MemoryCommands {
       commandTurn.parentModel = sessionContextTarget.model
       const allowed = [tools.read.name, tools.search.name, tools.work.name]
 
-      if (commandTurn.command === "build-memory") allowed.push("subagent")
+      if (commandTurn.canAssignExplorers) allowed.push("subagent")
 
       this.restrictToolsIn(sessionContextTarget.tools, allowed)
       sessionContextTarget.system.push({ type: "text", text: commandTurn.coordinatorInstructions })
@@ -225,12 +226,12 @@ export class MemoryCommands {
     const workflow = this.createCommandWorkflow({ command, invocation, history }, grant)
     const commandEntry = await projectStorage.resumePublicationAndApplyCommandChange(project, () => this.requireInvokingProject(grant), async () => await workflow.begin())
     const isComplete = this.isCommandComplete(commandEntry)
-    const workflowBriefs = { "build-memory": buildBrief, remember: rememberBrief, "review-changes": reviewBrief }
+    const workflowBriefs = { "build-memory": "publishedReference" in commandEntry ? publishedReferenceBrief : buildBrief, remember: rememberBrief, "review-changes": reviewBrief }
     const instructions = isComplete ? "Report the command result briefly in English, including the resolved comparison if present." : workflowBriefs[command]
     const coordinatorInstructions = `${instructions}\nCite source paths relative to this project root: ${JSON.stringify(project.checkout)}. Invoking directory: ${JSON.stringify(session.location.directory)}.\nCommand entry: ${JSON.stringify(commandEntry)}\n${this.finalLinkInstructions(project)}`
     const commandTurn: ActiveCommandType | CompletedCommandType = isComplete
       ? { status: "completed", commandId: grant.commandId, coordinatorInstructions }
-      : { status: "active", ...grant, workflow, coordinatorInstructions }
+      : { status: "active", ...grant, workflow, coordinatorInstructions, canAssignExplorers: command === "build-memory" && !("publishedReference" in commandEntry) }
     this.commandTurns.set(session.id, commandTurn)
 
     try {
@@ -307,7 +308,7 @@ export class MemoryCommands {
 
         if (this.isCommandComplete(progress) && this.findActiveCommand(session.id) === grant) {
           const summaryInstructions = {
-            "build-memory": "Summarize the reported coverage and unresolved questions, linking the published core and coverage note.",
+            "build-memory": "Report the returned changes, map, coverage and limitations when present. Link only published notes.",
             remember: "Link the saved memory and notes actually changed. Report removed paths as text.",
             "review-changes": "Identify the repository and commits actually examined (first and last SHA and count for consecutive first-parent commits). Disclose the scope limitation if the branch start was not established and any omitted material. Link changedNotes with what changed, or say no notes changed."
           }[grant.command]

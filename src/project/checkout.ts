@@ -3,6 +3,7 @@ import { lstat, readdir, realpath } from "node:fs/promises"
 import type { Dirent } from "node:fs"
 import path from "node:path"
 import { projectRoots } from "./project-roots.ts"
+import { omitCredentials } from "../privacy.ts"
 import type { MemoryOptionsType, ProjectHomeType } from "../types/project.ts"
 
 type OwnedFileType = { path: string; bytes: number; digest: string }
@@ -72,6 +73,16 @@ class ProjectCheckout {
 
   historicalSourceExclusion(project: ProjectHomeType, sourcePath: string) {
     return this.findExclusionReason(this.sourceScope(project), path.join(project.checkout, sourcePath), sourcePath)
+  }
+
+  async readInventorySource(project: ProjectHomeType, sourcePath: string, offset: number) {
+    const inspection = await this.inspectSourceFile(project, sourcePath)
+
+    if ("reason" in inspection) throw new Error(`Source unavailable: ${inspection.reason}.`)
+
+    const sourceText = omitCredentials(await file(path.join(project.checkout, sourcePath)).text())
+    const end = offset + 16000
+    return { sourcePath, text: sourceText.slice(offset, end), next: end < sourceText.length ? end : null }
   }
 
   private sourceScope(project: ProjectHomeType) {

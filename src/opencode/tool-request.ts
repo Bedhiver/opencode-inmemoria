@@ -34,6 +34,7 @@ export class ToolRequest {
       case "report":
         return { action, lotId: this.requiredText("lotId") }
       case "reports":
+      case "paths":
       case "commits":
       case "transcript":
         return { action, offset: this.pageOffset() }

@@ -8,6 +8,8 @@ import { referenceDrafts } from "../memory/drafts.ts"
 import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
 import { explorerReportReader } from "./explorer-report.ts"
+import { projectMap } from "./project-map.ts"
+import { PublishedReferenceUpdate } from "./published-reference.ts"
 import type { ChildReportRequestType, CommandGrantType, ExplorerAccessType, ExplorerCoverageType, ExplorerFindingType, ExplorerSubmissionType, WorkRequestType } from "../types/project.ts"
 
 type InventoryType = Awaited<ReturnType<typeof projectCheckout.inventory>>
@@ -39,6 +41,7 @@ type BuildCheckpointType = {
 export class InitialReference {
   private readonly maximumAttemptsPerLot = 3
   private readonly maximumConcurrentExplorers = 10
+  private publishedUpdate?: PublishedReferenceUpdate
 
   constructor(
     private readonly context: Plugin.Context,
@@ -49,7 +52,14 @@ export class InitialReference {
     const { project, session, commandId } = this.grant
     const previous = await projectStorage.readState<BuildCheckpointType>(project, "build")
 
-    if (previous?.completed || await this.hasPublishedCoverage()) return { done: true, message: "The initial core already exists: core/index.md." }
+    if (await this.hasPublishedCoverage()) {
+      this.publishedUpdate = new PublishedReferenceUpdate(this.grant, async absolutePath => {
+        await this.context.permission.assert({ sessionID: session.id, agent: session.agent, action: "read", resources: [absolutePath], save: [absolutePath] })
+      })
+      return this.publishedUpdate.begin(previous)
+    }
+
+    if (previous?.completed) throw new Error("The build completed but its published reference is missing. Restore the matching notes.")
 
     const location = session.location
     const { data: explorer } = await this.context.agent.get({ agentID: "explore", location })
@@ -113,6 +123,9 @@ export class InitialReference {
   }
 
   async advance(request: WorkRequestType, parentModel?: ModelRef) {
+
+    if (this.publishedUpdate) return this.publishedUpdate.advance(request)
+
     const project = this.grant.project
     const build = await projectStorage.readState<BuildCheckpointType>(project, "build")
 
@@ -377,6 +390,8 @@ export class InitialReference {
     const hasTechnicalReference = draftTypes.has("feature") || draftTypes.has("architecture") || draftTypes.has("technical")
 
     if (!hasBusinessReference || !hasTechnicalReference) throw new Error("Draft both business and technical reference notes before publishing.")
+
+    if (!projectMap.findNotePath(edits)) throw new Error("Draft a source-backed Project map before publishing.")
 
     await referenceDrafts.requireUnchanged(project, build.baseline, [...edits.keys(), "core/exploration-coverage.md"])
     const coverageByStatus: Record<ExplorerCoverageType["status"], ExplorerCoverageType[]> = {

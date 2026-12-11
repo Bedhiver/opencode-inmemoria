@@ -67,6 +67,8 @@ The notes are local files. The OpenCode model you select processes the source fi
 
 Notes, workflow instructions and command summaries are in English. Local terms, identifiers and paths remain searchable. Authored source, including migrations, documentation and existing tests, is eligible for exploration. Identifiable credential files are excluded; workers and memory authors must omit credentials from other material as well.
 
+Core includes a short **Project map**: an annotated ASCII tree of the main directories and useful entry points, based on the code read during exploration. For an older published memory, run `/inmemoria:build-memory` again to add the missing map. It reuses matching reports or reads selected current entry points, including for Markdown-only vaults. The original exploration coverage and other subjects are preserved. `/inmemoria:review-changes` updates the map for relevant Git changes; `/inmemoria:memorize` does so for structural changes established as completed in the session.
+
 Core notes answer independently useful questions. Local indexes link by the optional `question` in a note's header, falling back to the title for older notes. The core index points to its immediate subjects and areas rather than listing every nested note. Projects can document evidenced decisions and operating procedures without creating a mandatory folder tree.
 
 Exploration has a fixed limit of ten concurrent explorers. Each worker receives its file list privately, submits evidence through `inmemoria_submit_report`, and returns only a short status to the coordinator. A worker finishing without a saved report does not count as coverage. Detailed findings are available to the coordinator during synthesis.
