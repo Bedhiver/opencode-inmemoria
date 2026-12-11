@@ -10,11 +10,11 @@ import { projectStorage } from "../memory/storage.ts"
 import { explorerReportReader } from "./explorer-report.ts"
 import { projectMap } from "./project-map.ts"
 import { PublishedReferenceUpdate } from "./published-reference.ts"
-import type { ChildReportRequestType, CommandGrantType, ExplorerAccessType, ExplorerCoverageType, ExplorerFindingType, ExplorerSubmissionType, WorkRequestType } from "../types/project.ts"
+import { BusinessQuestions } from "./business-questions.ts"
+import type { BusinessQuestionProgressType, ChildReportRequestType, CommandGrantType, ExplorerAccessType, ExplorerCoverageType, FindingReportType, ExplorerSubmissionType, QuestionReviewRequestType, WorkRequestType } from "../types/project.ts"
 
 type InventoryType = Awaited<ReturnType<typeof projectCheckout.inventory>>
-type AcceptedReportType = {
-  findings: ExplorerFindingType[]
+type AcceptedReportType = FindingReportType & {
   coverage: ExplorerCoverageType[]
   buildId: string
   parentSessionId: string
@@ -36,6 +36,8 @@ type BuildCheckpointType = {
   drafts: Record<string, string>
   baseline: Record<string, string>
   completed?: boolean
+  questionProgress?: BusinessQuestionProgressType
+  businessQuestionsReviewed?: boolean
 }
 
 export class InitialReference {
@@ -92,6 +94,7 @@ export class InitialReference {
     const baseline = await referenceDrafts.readNoteFingerprints(project)
     const acceptedCount = Object.keys(reports).length
     let drafts: Record<string, string> = {}
+    let questionProgress: BusinessQuestionProgressType = { questionsByLegacyLot: {}, answersByFinding: {} }
 
     if (previous && hasSameCheckout) {
       const hasSameInventory = JSON.stringify(previous.inventory) === JSON.stringify(inventory)
@@ -99,6 +102,7 @@ export class InitialReference {
 
       if (hasSameInventory && hasAllReports && JSON.stringify(previous.baseline) === JSON.stringify(baseline)) {
         drafts = previous.drafts
+        questionProgress = previous.questionProgress ?? questionProgress
       }
 
     }
@@ -115,6 +119,7 @@ export class InitialReference {
       assigned: {},
       rejectedAttempts: {},
       drafts,
+      questionProgress,
       baseline
     }
 
@@ -140,19 +145,21 @@ export class InitialReference {
 
     if (!build.inventory.lots.length || build.inventory.lots.some(lot => !build.reports[lot.lotId])) throw new Error("Incomplete build: empty inventory or outstanding reports. Checkpoint retained.")
 
-    if (request.action === "reports") return this.listReportSubjects(build, request.offset)
-
-    if (request.action === "report") return build.reports[request.lotId]?.findings ?? "No accepted report."
-
-    if (request.action === "draft") {
-      build.drafts[request.notePath] = referenceDrafts.renderSubjectDraft(request, "build-memory")
-      await projectStorage.saveState(project, "build", build)
-      return `Drafted ${request.notePath}.`
+    switch (request.action) {
+      case "reports": return this.listReportSubjects(build, request.offset)
+      case "report": return build.reports[request.lotId]?.findings ?? "No accepted report."
+      case "drafted": return build.drafts[request.notePath]?.slice(request.offset, request.offset + 16000) ?? "No staged draft."
+      case "draft":
+        build.drafts[request.notePath] = referenceDrafts.renderSubjectDraft(request, "build-memory")
+        await projectStorage.saveState(project, "build", build)
+        return `Drafted ${request.notePath}.`
+      case "answers":
+      case "classify":
+      case "pending":
+      case "finish": return this.reconcileBusinessQuestions(request, build)
+      default: throw new Error("Unknown build action.")
     }
 
-    if (request.action === "finish") return this.publishReference(build, request.questions ?? [])
-
-    throw new Error("Unknown build action.")
   }
 
   async findExplorerAccess(child: SessionInfo, message?: SessionMessageUser) {
@@ -240,6 +247,21 @@ export class InitialReference {
     }
 
     return true
+  }
+
+  private async reconcileBusinessQuestions(request: QuestionReviewRequestType, buildTarget: BuildCheckpointType) {
+    const progress = buildTarget.questionProgress ??= { questionsByLegacyLot: {}, answersByFinding: {} }
+    const questions = new BusinessQuestions(buildTarget.reports, progress)
+    const remaining = await questions.reconcile(request, this.grant.project, new Map(Object.entries(buildTarget.drafts)))
+
+    if (!remaining) {
+      await projectStorage.saveState(this.grant.project, "build", buildTarget)
+      return "Question coverage saved."
+    }
+
+    if (request.action !== "finish" || remaining.remainingLegacyLots || remaining.remainingQuestions) return remaining
+
+    return this.publishReference(buildTarget, [...new Set([...(request.questions ?? []), ...remaining.unresolved])])
   }
 
   private async readParentModelFromAgentOrDefault(session: SessionInfo) {
@@ -429,7 +451,7 @@ export class InitialReference {
     }
     edits.set("core/exploration-coverage.md", projectNotes.render({ type: "coverage", title: "Initial exploration coverage", summary: "See which working-copy sources support this reference and which questions remain open." }, sections.join("\n\n")))
     const changes = await projectNotes.prepareNoteChanges(project, edits)
-    await projectStorage.publish(project, { changes, checkpointName: "build", checkpoint: { ...build, drafts: {}, completed: true } })
+    await projectStorage.publish(project, { changes, checkpointName: "build", checkpoint: { ...build, drafts: {}, completed: true, businessQuestionsReviewed: true } })
     return { done: true, counts, root: "core/index.md", coverage: "core/exploration-coverage.md", changed: changes.map(([notePath]) => notePath) }
   }
 
@@ -446,12 +468,16 @@ export class InitialReference {
 
     for (const [lotId, acceptedReport] of reportPage) {
       const subjects = new Set<string>()
+      const businessQuestions = []
 
-      for (const finding of acceptedReport.findings) {
+      for (const [index, finding] of acceptedReport.findings.entries()) {
         subjects.add(finding.subject)
+
+        if (finding.businessQuestion) businessQuestions.push({ findingId: `${lotId}:${index + 1}`, question: finding.businessQuestion })
+
       }
 
-      lotSummaries.push({ lotId, subjects: [...subjects] })
+      lotSummaries.push({ lotId, subjects: [...subjects], businessQuestions })
     }
 
     return lotSummaries

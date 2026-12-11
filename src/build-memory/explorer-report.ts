@@ -10,7 +10,7 @@ class ExplorerReportReader {
 
     const coverage = this.readCoverage(report.coverage, lot)
     const findings = this.readFindings(report.findings, lot, coverage)
-    return { coverage, findings }
+    return { coverage, findings, identifiesBusinessQuestions: true }
   }
 
   private readCoverage(entries: unknown, lot: ReadingLotType): ExplorerCoverageType[] {
@@ -61,6 +61,9 @@ class ExplorerReportReader {
       if (!this.isReportObject(entry)) throw new Error("Invalid finding.")
 
       const { subject, claim, fileNumbers } = entry
+      const businessQuestion = entry.businessQuestion
+
+      if (businessQuestion !== undefined && (typeof businessQuestion !== "string" || !businessQuestion.trim())) throw new Error("Expected a nonempty business question.")
 
       if (typeof subject !== "string" || !subject.trim() || typeof claim !== "string" || !claim.trim()) throw new Error("Findings need a subject and claim.")
 
@@ -70,7 +73,7 @@ class ExplorerReportReader {
 
       if (paths.some(sourcePath => !citablePaths.has(sourcePath))) throw new Error("Finding cites an unread file.")
 
-      findings.push({ subject: omitCredentials(subject), claim: omitCredentials(claim), paths })
+      findings.push({ subject: omitCredentials(subject), claim: omitCredentials(claim), paths, businessQuestion: businessQuestion && omitCredentials(businessQuestion.trim()) })
     }
 
     return findings

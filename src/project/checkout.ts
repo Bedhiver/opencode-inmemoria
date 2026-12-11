@@ -80,7 +80,11 @@ class ProjectCheckout {
 
     if ("reason" in inspection) throw new Error(`Source unavailable: ${inspection.reason}.`)
 
-    const sourceText = omitCredentials(await file(path.join(project.checkout, sourcePath)).text())
+    const sourceBytes = await file(path.join(project.checkout, sourcePath)).bytes()
+
+    if (CryptoHasher.hash("sha256", sourceBytes, "hex") !== inspection.digest) throw new Error("Source changed during inspection. Retry the read.")
+
+    const sourceText = omitCredentials(new TextDecoder().decode(sourceBytes))
     const end = offset + 16000
     return { sourcePath, text: sourceText.slice(offset, end), next: end < sourceText.length ? end : null }
   }

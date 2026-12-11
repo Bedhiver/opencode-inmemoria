@@ -1,4 +1,4 @@
-import type { WorkRequestType } from "../types/project.ts"
+import type { BusinessAnswerType, WorkRequestType } from "../types/project.ts"
 
 export class ToolRequest {
   private readonly fields: Record<string, unknown>
@@ -35,6 +35,7 @@ export class ToolRequest {
         return { action, lotId: this.requiredText("lotId") }
       case "reports":
       case "paths":
+      case "pending":
       case "commits":
       case "transcript":
         return { action, offset: this.pageOffset() }
@@ -44,8 +45,16 @@ export class ToolRequest {
         return { action, commit: this.requiredText("commit"), sourcePath: this.requiredText("sourcePath"), offset: this.pageOffset() }
       case "source":
         return { action, sourcePath: this.requiredText("sourcePath"), offset: this.pageOffset() }
+      case "classify":
+        return { action, lotId: this.requiredText("lotId"), findingQuestions: this.readEntries("findingQuestions").map(entry => ({
+          findingNumber: Number(entry.fields.findingNumber), question: entry.requiredText("question")
+        })) }
+      case "answers":
+        return { action, answers: this.readEntries("answers").map(entry => entry.readBusinessAnswer()) }
       case "archive":
         return { action, notePath: this.requiredText("notePath") }
+      case "drafted":
+        return { action, notePath: this.requiredText("notePath"), offset: this.pageOffset() }
       case "remove":
         return { action, notePath: this.requiredText("notePath"), evidence: this.requiredText("evidence") }
       case "finish":
@@ -71,6 +80,30 @@ export class ToolRequest {
     }
 
     return offset
+  }
+
+  private readEntries(fieldName: string) {
+    const entries = this.fields[fieldName]
+
+    if (!Array.isArray(entries)) throw new Error(`Expected a list for ${fieldName}.`)
+
+    return entries.map(entry => new ToolRequest(entry))
+  }
+
+  private readBusinessAnswer(): BusinessAnswerType {
+    const findingIds = this.optionalTextList("findingIds")
+
+    if (!findingIds?.length) throw new Error("Identify the findings answered by this passage or uncertainty.")
+
+    if (this.fields.uncertainty !== undefined) {
+
+      if (this.fields.notePath !== undefined || this.fields.passage !== undefined) throw new Error("Supply an answer passage or an uncertainty, not both.")
+
+      return { findingIds, uncertainty: this.requiredText("uncertainty") }
+    }
+
+    const replacementSource = this.fields.replacementSource === undefined ? undefined : this.requiredText("replacementSource")
+    return { findingIds, notePath: this.requiredText("notePath"), passage: this.requiredText("passage"), replacementSource }
   }
 
   private requiredText(fieldName: string): string {

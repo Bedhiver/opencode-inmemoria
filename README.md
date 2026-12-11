@@ -29,7 +29,7 @@
 
 | Command | What it does |
 | --- | --- |
-| `/inmemoria:build-memory` | Reads the project and creates its initial reference: what the product does, who uses it, and where to find the relevant code. |
+| `/inmemoria:build-memory` | Builds the initial project reference and its annotated map. On an older memory, adds a missing map and uses retained reports to fill gaps in business answers. |
 | `/inmemoria:review-changes <commit or branch>` | Reads a local Git change, updates the affected notes, and links to what changed. |
 | `/inmemoria:memorize` | Saves a summary of the current session and updates the relevant project notes or initiatives. |
 
@@ -68,6 +68,10 @@ The notes are local files. The OpenCode model you select processes the source fi
 Notes, workflow instructions and command summaries are in English. Local terms, identifiers and paths remain searchable. Authored source, including migrations, documentation and existing tests, is eligible for exploration. Identifiable credential files are excluded; workers and memory authors must omit credentials from other material as well.
 
 Core includes a short **Project map**: an annotated ASCII tree of the main directories and useful entry points, based on the code read during exploration. For an older published memory, run `/inmemoria:build-memory` again to add the missing map. It reuses matching reports or reads selected current entry points, including for Markdown-only vaults. The original exploration coverage and other subjects are preserved. `/inmemoria:review-changes` updates the map for relevant Git changes; `/inmemoria:memorize` does so for structural changes established as completed in the session.
+
+During the same exploration, findings can flag **business questions**, such as what happens to related records when a category is deleted. Before publication each flagged question needs an answer passage in a core note, or an explicit explanation of the uncertainty. Several findings can share one answer. The plugin checks that the quoted passage exists; the model judges whether it explains the rule.
+
+Running `/inmemoria:build-memory` on an older published reference also checks for missing business answers if the complete local reports from that checkout are still in `runs/`. It classifies those reports once, consults current sources for changed lots and fills gaps without rebuilding the initial reference. Interrupted work can resume. Without matching reports it reports that limitation; it does not launch a new exploration. Once the upgrade finishes, repeat invocations skip it. Use `/inmemoria:review-changes` for subsequent code changes.
 
 Core notes answer independently useful questions. Local indexes link by the optional `question` in a note's header, falling back to the title for older notes. The core index points to its immediate subjects and areas rather than listing every nested note. Projects can document evidenced decisions and operating procedures without creating a mandatory folder tree.
 

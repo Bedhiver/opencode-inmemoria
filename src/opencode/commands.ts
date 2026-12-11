@@ -46,10 +46,12 @@ const tools = {
     name: "inmemoria_work",
     description: "Advance the invoking explicit InMemoria command. Follow the command instructions for each action.",
     properties: {
-      action: { enum: ["next", "bind", "report", "reports", "paths", "transcript", "commits", "changes", "diff", "source", "save", "draft", "archive", "remove", "finish"] satisfies WorkRequestType["action"][] },
+      action: { enum: ["next", "bind", "report", "reports", "paths", "pending", "classify", "answers", "drafted", "transcript", "commits", "changes", "diff", "source", "save", "draft", "archive", "remove", "finish"] satisfies WorkRequestType["action"][] },
       sourcePath: textField, commit: textField,
       offset: offsetField, lotId: textField, childSessionId: textField, notePath: textField, type: textField,
-      title: textField, summary: textField, question: textField, body: textField, evidence: textField, aliases: textsField, questions: textsField
+      title: textField, summary: textField, question: textField, body: textField, evidence: textField, aliases: textsField, questions: textsField,
+      findingQuestions: { type: "array", items: { type: "object", required: ["findingNumber", "question"], properties: { findingNumber: { type: "integer", minimum: 1 }, question: textField } } },
+      answers: { type: "array", items: { type: "object", required: ["findingIds"], properties: { findingIds: textsField, notePath: textField, passage: textField, uncertainty: textField, replacementSource: textField } } }
     }, required: ["action"]
   }
 }
@@ -63,7 +65,7 @@ export class MemoryCommands {
   async register(): Promise<void> {
     await this.context.command.transform(editor => {
 
-      editor.add({ name: "inmemoria:build-memory", description: "Build the initial business and technical project reference", execute: invocation => this.startCommand("build-memory", invocation) })
+      editor.add({ name: "inmemoria:build-memory", description: "Build project memory or complete an older reference from retained evidence", execute: invocation => this.startCommand("build-memory", invocation) })
       editor.add({ name: "inmemoria:memorize", description: "Save this session and reconcile project knowledge", execute: invocation => this.startCommand("remember", invocation) })
       editor.add({ name: "inmemoria:review-changes", description: "Update project memory from a commit SHA or local branch name", execute: invocation => this.startCommand("review-changes", invocation) })
 
@@ -81,7 +83,7 @@ export class MemoryCommands {
               fileNumber: { type: "integer", minimum: 1 }, status: { enum: ["examined", "partial", "unread"] satisfies ExplorerCoverageType["status"][] }, detail: { type: "string" }
             } } },
             findings: { type: "array", items: { type: "object", required: ["subject", "claim", "fileNumbers"], properties: {
-              subject: textField, claim: textField, fileNumbers: { type: "array", items: { type: "integer", minimum: 1 } }
+               subject: textField, claim: textField, businessQuestion: textField, fileNumbers: { type: "array", items: { type: "integer", minimum: 1 } }
             } } }
           }
         },
