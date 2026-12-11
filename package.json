@@ -1,6 +1,6 @@
 {
   "name": "opencode-inmemoria",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "An OpenCode plugin that builds searchable Markdown memory from your codebase and the sessions you choose to save.",
   "repository": {
     "type": "git",
