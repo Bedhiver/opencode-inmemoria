@@ -4,6 +4,14 @@
 
 ## Human-friendly guide
 
+> [!WARNING]
+> **Long waits are normal for large projects and sessions. Both commands can use a lot of tokens**, which can be expensive if you pay per token.
+>
+> - `/inmemoria:build-memory` can take **30 to 60 minutes** for a project with **2,000 files** at **40 tokens per second**. The model explores the code, maps the project and documents the business rules it finds.
+> - `/inmemoria:memorize` can take **5 to 10 minutes** for a session with **200,000 tokens of context**. The model summarizes the conversation and updates relevant project notes.
+>
+> These are rough estimates. If you want to keep costs down, start with `/inmemoria:quickstart`. You can always run a full build later.
+
 ### Install and get started
 
 1. Open `~/.config/opencode/opencode.json` to install the plugin for all projects, or `opencode.json` in a project to install it only there.
