@@ -28,6 +28,36 @@ export class SessionHistory {
     return latestMessage
   }
 
+  async readCompactionCount(sessionId: string): Promise<number | null> {
+    const client = this.requireConnectedClient()
+    let compactionCount = 0
+    let cursor: string | undefined
+
+    try {
+
+      while (true) {
+        const page = await client.message.list({ sessionID: sessionId, type: "compaction", cursor, limit: 32 })
+
+        for (const message of page.data) {
+
+          if (message.type === "compaction" && message.status === "failed") continue
+
+          if (message.type !== "compaction" || message.status !== "completed") return null
+
+          compactionCount++
+        }
+
+        if (!page.cursor.next) return compactionCount
+
+        cursor = page.cursor.next
+      }
+
+    } catch {
+      // An unavailable compaction history requires a transcript review.
+      return null
+    }
+  }
+
   async readSessionTranscript(sessionId: string, cutoff: number): Promise<TranscriptEntryType[]> {
     const transcriptEntries: TranscriptEntryType[] = []
     let isCommandTurn = false

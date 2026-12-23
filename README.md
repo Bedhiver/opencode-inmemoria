@@ -8,7 +8,7 @@
 > **Long waits are normal for large projects and sessions. Both commands can use a lot of tokens**, which can be expensive if you pay per token.
 >
 > - `/inmemoria:build-memory` can take **30 to 60 minutes** for a project with **2,000 files** at **40 tokens per second**. The model explores the code, maps the project and documents the business rules it finds.
-> - `/inmemoria:memorize` can take **5 to 10 minutes** for a session with **200,000 tokens of context**. The model summarizes the conversation and updates relevant project notes.
+> - `/inmemoria:memorize` reuses the current conversation when possible. When a full reread is needed, a session with **200,000 tokens of context** can take **5 to 10 minutes** to summarize and reconcile with project notes.
 >
 > These are rough estimates. If you want to keep costs down, start with `/inmemoria:quickstart`. You can always run a full build later.
 
@@ -76,6 +76,10 @@ The notes are local files. The OpenCode model you select processes the source fi
 - **Ask a project question** in a new session. InMemoria starts with current knowledge and relevant initiatives and falls back to historical sessions or normal project tools. Reading does not create files.
 - **`/inmemoria:review-changes`** takes one commit SHA or local branch name. For a branch, it follows first-parent history from the recorded local creation point when that identifies a range. Otherwise it examines up to 32 recent first-parent commits and reports that the selection may include inherited history. Each patch is read at its commit; surrounding code is read at the pinned tip. In multi-repository projects invoke it from inside the intended repository. Only affected subject notes and their indexes are published; a later conversation can refine them with `/inmemoria:memorize`.
 - **`/inmemoria:memorize`** records the current session, then reconciles corrections, proposals, completed changes and abandoned initiatives. Evidence in the saved session can justify revising a rule or removing an entirely obsolete core note. Abandonment or a file missing on another branch is insufficient. Session and initiative history remain readable after removal. Run the command again for a dated revision or to resume interrupted reconciliation. A session with no project relevance gets only its own memory and index entry.
+
+  InMemoria checks the saved OpenCode history locally. If OpenCode has never compacted the conversation, the model can write the first memory directly from its context. Later revisions use the same shortcut when the number of completed compactions is unchanged since the last save. The model can look up a missing detail in the unsaved transcript.
+
+  If the count changes or is unknown (including older checkpoints without a count), the model reads all unsaved transcript pages before saving. InMemoria checks again before a direct save in case OpenCode compacted the conversation during the command. No configuration is needed.
 
 Notes, workflow instructions and command summaries are in English. Local terms, identifiers and paths remain searchable. Authored source, including migrations, documentation and existing tests, is eligible for exploration. Identifiable credential files are excluded; workers and memory authors must omit credentials from other material as well.
 

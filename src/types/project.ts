@@ -60,7 +60,8 @@ export type WorkRequestType =
   | QuestionReviewRequestType
   | ({ action: "draft" } & SubjectDraftType)
   | { action: "save"; title: string; summary: string; body: string }
-  | { action: "reports" | "paths" | "transcript"; offset: number }
+  | { action: "reports" | "paths"; offset: number }
+  | { action: "transcript"; offset: number; query?: string }
   | { action: "commits"; offset: number }
   | { action: "changes"; commit: string; offset: number }
   | { action: "diff"; commit: string; sourcePath: string; offset: number }

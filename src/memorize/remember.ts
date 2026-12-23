@@ -5,8 +5,12 @@ import type { SessionHistory } from "../opencode/sessions.ts"
 import type { CommandGrantType, NoteChangeType, TranscriptEntryType, WorkRequestType } from "../types/project.ts"
 import path from "node:path/posix"
 
-type PendingSessionRevisionType = {
+type SavedSessionBoundaryType = {
   lastMessageId: string | null
+  compactionCount?: number | null
+}
+
+type PendingSessionRevisionType = SavedSessionBoundaryType & {
   pending: true
   drafts: Record<string, string | null>
   archives: string[]
@@ -14,7 +18,7 @@ type PendingSessionRevisionType = {
 }
 
 type SessionRevisionType =
-  | { lastMessageId: string | null; pending: false }
+  | (SavedSessionBoundaryType & { pending: false })
   | PendingSessionRevisionType
 
 export class RememberedSession {
@@ -22,6 +26,8 @@ export class RememberedSession {
   private readonly memoryPath: string
   private readonly sessionDate: string
   private entries: TranscriptEntryType[] = []
+  private compactionCount: number | null = null
+  private nextRequiredOffset: number | null = null
   private baseline: Record<string, string> = {}
 
   constructor(
@@ -54,7 +60,7 @@ export class RememberedSession {
   async advance(request: WorkRequestType) {
     const revision = await this.readRevision()
 
-    if (request.action === "transcript") return this.readTranscriptPage(revision, request.offset)
+    if (request.action === "transcript") return this.readTranscriptAndTrackReview(revision, request)
 
     if (request.action === "save") return this.saveSessionRevision(revision, request)
 
@@ -109,10 +115,21 @@ export class RememberedSession {
     return this.entries.slice(boundary + 1)
   }
 
-  private describeRemainingWork(revision: SessionRevisionType) {
+  private async describeRemainingWork(revision: SessionRevisionType) {
     const entries = this.entriesSinceLastRevision(revision)
 
-    if (entries.length) return { memory: this.memoryPath, newMessages: entries.length, instruction: "Read transcript pages through the end, then save this revision." }
+    if (entries.length) {
+      this.compactionCount = await this.history.readCompactionCount(this.grant.session.id)
+
+      if (!this.canUseCurrentContext(revision)) return this.requireTranscriptReview(entries.length)
+
+      const newUserTurns = entries.filter(entry => entry.role === "user").length
+      return {
+        memory: this.memoryPath, newMessages: entries.length, newUserTurns,
+        mode: "direct", isFirstRevision: !revision.lastMessageId,
+        instruction: "Save from the current conversation. Only consult the transcript to verify missing information."
+      }
+    }
 
     if (revision.lastMessageId) {
       return { done: true, memory: this.memoryPath, message: "No new substantive messages." }
@@ -121,20 +138,43 @@ export class RememberedSession {
     return { done: true, memory: null, message: "No substantive session messages to remember." }
   }
 
-  private readTranscriptPage(revision: SessionRevisionType, offset: number) {
+  private canUseCurrentContext(revision: SessionRevisionType) {
+    const previousCount = revision.lastMessageId ? revision.compactionCount : 0
+    return this.compactionCount !== null && this.compactionCount === previousCount
+  }
+
+  private requireTranscriptReview(newMessages: number) {
+    this.nextRequiredOffset = 0
+    return {
+      memory: this.memoryPath, newMessages, mode: "transcript",
+      instruction: "Read all new transcript pages from offset 0 through the end before saving."
+    }
+  }
+
+  private readTranscriptAndTrackReview(revision: SessionRevisionType, request: Extract<WorkRequestType, { action: "transcript" }>) {
 
     if (revision.pending) return { memory: this.memoryPath, pending: true, instruction: "Reconcile the saved revision." }
 
-    const formattedMessages: string[] = []
+    const entries = this.entriesSinceLastRevision(revision)
+    const transcriptText = entries.map(entry => `[${entry.messageId}] ${entry.role}\n${entry.text}`).join("\n\n")
+    const { offset, query } = request
 
-    for (const entry of this.entriesSinceLastRevision(revision)) {
-      formattedMessages.push(`[${entry.messageId}] ${entry.role}\n${entry.text}`)
+    if (query) {
+      const match = transcriptText.indexOf(query, offset)
+
+      if (match < 0) return { text: "", next: null }
+
+      const nextMatch = transcriptText.indexOf(query, match + query.length)
+      return { text: transcriptText.slice(Math.max(0, match - 1000), match + 1000), next: nextMatch < 0 ? null : nextMatch }
     }
 
-    const transcriptText = formattedMessages.join("\n\n")
     const transcriptPageLength = 16000
     const pageEnd = offset + transcriptPageLength
-    return { text: transcriptText.slice(offset, pageEnd), next: pageEnd < transcriptText.length ? pageEnd : null }
+    const next = pageEnd < transcriptText.length ? pageEnd : null
+
+    if (offset === this.nextRequiredOffset) this.nextRequiredOffset = next
+
+    return { text: transcriptText.slice(offset, pageEnd), next }
   }
 
   private async saveSessionRevision(revision: SessionRevisionType, request: Extract<WorkRequestType, { action: "save" }>) {
@@ -146,6 +186,16 @@ export class RememberedSession {
     const lastMessageId = entries.at(-1)?.messageId
 
     if (!lastMessageId) return this.describeRemainingWork(revision)
+
+    if (this.nextRequiredOffset !== null) throw new Error(`Continue reading the transcript without a query at offset ${this.nextRequiredOffset} before saving.`)
+
+    // OpenCode can compact the conversation between command entry and the first save.
+    if (this.canUseCurrentContext(revision)) {
+      this.compactionCount = await this.history.readCompactionCount(this.grant.session.id)
+
+      if (!this.canUseCurrentContext(revision)) return this.requireTranscriptReview(entries.length)
+
+    }
 
     const project = this.grant.project
     const savedMemory = await projectStorage.readNote(project, this.memoryPath)
@@ -162,7 +212,7 @@ export class RememberedSession {
 
     const markdown = projectNotes.render({ ...header, lastMessageId }, `${previousBody}\n\n## Revision ${revisionTimestamp}\n\n${request.body}`)
     const changes = await projectNotes.prepareNoteChanges(project, [[this.memoryPath, markdown]])
-    const checkpoint = { lastMessageId, pending: true, drafts: {}, archives: [], baseline: this.baseline }
+    const checkpoint = { lastMessageId, compactionCount: this.compactionCount, pending: true, drafts: {}, archives: [], baseline: this.baseline }
     await projectStorage.publish(project, { changes, checkpointName: this.checkpointName, checkpoint })
     return { memory: this.memoryPath, lastMessageId, pending: true, instruction: "Reconcile the saved revision, then finish." }
   }
@@ -211,10 +261,10 @@ export class RememberedSession {
     }
 
     const changes = await projectNotes.prepareNoteChanges(project, edits, revision.archives)
-    const checkpoint: SessionRevisionType = { lastMessageId: revision.lastMessageId, pending: false }
+    const checkpoint: SessionRevisionType = { lastMessageId: revision.lastMessageId, compactionCount: revision.compactionCount, pending: false }
     await projectStorage.publish(project, { changes, checkpointName: this.checkpointName, checkpoint })
     this.baseline = await referenceDrafts.readNoteFingerprints(project)
-    const remainingWork = this.describeRemainingWork(checkpoint)
+    const remainingWork = await this.describeRemainingWork(checkpoint)
     return { ...remainingWork, changed: this.listWrittenNotePaths(changes), removed: removedCorePaths, memory: this.memoryPath }
   }
 

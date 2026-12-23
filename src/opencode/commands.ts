@@ -49,7 +49,7 @@ const tools = {
     properties: {
       action: { enum: ["next", "bind", "report", "reports", "paths", "pending", "classify", "answers", "drafted", "transcript", "commits", "changes", "diff", "source", "save", "draft", "archive", "remove", "finish"] satisfies WorkRequestType["action"][] },
       sourcePath: textField, commit: textField,
-      offset: offsetField, lotId: textField, childSessionId: textField, notePath: textField, type: textField,
+      offset: offsetField, query: textField, lotId: textField, childSessionId: textField, notePath: textField, type: textField,
       title: textField, summary: textField, question: textField, body: textField, evidence: textField, aliases: textsField, questions: textsField,
       findingQuestions: { type: "array", items: { type: "object", required: ["findingNumber", "question"], properties: { findingNumber: { type: "integer", minimum: 1 }, question: textField } } },
       answers: { type: "array", items: { type: "object", required: ["findingIds"], properties: { findingIds: textsField, notePath: textField, passage: textField, uncertainty: textField, replacementSource: textField } } }

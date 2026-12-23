@@ -37,8 +37,9 @@ export class ToolRequest {
       case "paths":
       case "pending":
       case "commits":
-      case "transcript":
         return { action, offset: this.pageOffset() }
+      case "transcript":
+        return { action, offset: this.pageOffset(), query: this.fields.query === undefined ? undefined : this.requiredText("query") }
       case "changes":
         return { action, commit: this.requiredText("commit"), offset: this.pageOffset() }
       case "diff":
