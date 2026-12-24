@@ -35,6 +35,7 @@ export type NoteHeaderType = {
 }
 
 export type NoteChangeType = [notePath: string, markdown: string | null]
+export type PublicationType = { changes: NoteChangeType[]; checkpointName: string; checkpoint: object; markdownHome?: string }
 
 export type SubjectDraftType = Pick<NoteHeaderType, "type" | "title" | "summary" | "aliases" | "question"> & {
   notePath: string

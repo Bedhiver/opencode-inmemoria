@@ -30,14 +30,17 @@
   ],
   "scripts": {
     "build": "bun build ./src/index.ts --target=bun --format=esm --packages=bundle --outfile=dist/inmemoria.js",
+    "postbuild": "bun build ./src/search/embedding-worker.ts --target=bun --format=esm --external=onnxruntime-web --outfile=dist/embedding-worker.ts",
     "check": "bun --bun tsc --noEmit"
   },
   "overrides": {
     "redis": "6.3.1"
   },
   "dependencies": {
+    "@huggingface/tokenizers": "0.3.0",
     "@opencode/client": "2.3.0",
     "@opencode/plugin": "2.3.0",
+    "onnxruntime-web": "1.31.1",
     "proper-lockfile": "4.1.2",
     "write-file-atomic": "7.0.1"
   },

@@ -3,6 +3,7 @@ import { CryptoHasher } from "bun"
 import { referenceDrafts } from "../memory/drafts.ts"
 import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
+import { memoryPublication } from "../memory/publication.ts"
 import { projectCheckout } from "../project/checkout.ts"
 import type { BusinessQuestionProgressType, CommandGrantType, FindingReportType, QuestionReviewRequestType, WorkRequestType } from "../types/project.ts"
 import { BusinessQuestions } from "./business-questions.ts"
@@ -47,7 +48,7 @@ export class PublishedReferenceUpdate {
       const indexChange = await projectNotes.prepareProjectMapIndexChange(project, mapPath)
 
       if (indexChange) {
-        await projectStorage.publish(project, { changes: [indexChange], checkpointName: "reference-update", checkpoint: saved ?? {} })
+        await memoryPublication.publish(project, { changes: [indexChange], checkpointName: "reference-update", checkpoint: saved ?? {} })
         return { done: true, mapPath, changed: ["index.md"], message: "Added the Project map shortcut to the main index." }
       }
 
@@ -217,7 +218,7 @@ export class PublishedReferenceUpdate {
 
     await referenceDrafts.requireUnchanged(project, this.baseline, [...drafts.keys()])
     const changes = drafts.size ? await projectNotes.prepareNoteChanges(project, drafts) : []
-    await projectStorage.publish(project, { changes, checkpointName: "reference-update", checkpoint })
+    await memoryPublication.publish(project, { changes, checkpointName: "reference-update", checkpoint })
     return { done: true, mapPath, changed: changes.map(([notePath]) => notePath), unresolved: checkpoint.unresolved, limitation: this.limitation }
   }
 }

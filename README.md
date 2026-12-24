@@ -33,6 +33,8 @@
 
 **On a small budget?** `quickstart` creates one short note with the project's purpose, an annotated map, useful entry points and the limits of what was examined. As you work, use `/inmemoria:memorize` to add the rules and decisions your team actually discusses. A full build is optional: you can request it later without deleting the starter note or the knowledge added in the meantime.
 
+**Already have notes?** Run `/inmemoria:reindex` once per project after upgrading to E5 Base. InMemoria ignores incompatible indexes and uses keyword search until the new index is ready. The first indexing operation downloads about 1.13 GB of model and tokenizer files from Hugging Face, shared across projects in the same vault. Subsequent searches work offline. No API key, database or separate service is required.
+
 ### When does it remember something?
 
 **You choose which sessions to save.** OpenCode can read project memory during a conversation without a command. If you explain why your team abandoned a workflow, run `/inmemoria:memorize` in that session to keep the correction. If you skip it, the conversation does not change InMemoria's notes.
@@ -43,6 +45,7 @@
 | `/inmemoria:build-memory` | Builds the initial project reference and its annotated map. On an older memory, adds a missing map and uses retained reports to fill gaps in business answers. |
 | `/inmemoria:review-changes <commit or branch>` | Reads a local Git change, updates the affected notes, and links to what changed. |
 | `/inmemoria:memorize` | Saves a summary of the current session and updates the relevant project notes or initiatives. |
+| `/inmemoria:reindex` | Refreshes the search index from existing notes, including session memories. Leaves Markdown unchanged and makes no chat model request. |
 
 Git resolves the commit or branch in your local repository before the AI reviews the code. For example:
 
@@ -67,6 +70,14 @@ By default, the notes live under `~/.local/share/inmemoria/`. **You can choose y
 
 The notes are local files. The OpenCode model you select processes the source files during exploration and the session content during memorization.
 
+### Searching notes
+
+You can ask a question in French and find a related passage in an English note. InMemoria always combines semantic search with keyword matching when the index is available. It gives exact technical identifiers such as `src/memory/notes.ts` priority. `inmemoria_search` searches `core/` and `initiatives/` by default. `history: true` searches only saved sessions in `memories/`.
+
+Publishing notes automatically refreshes the index and reuses embeddings for unchanged passages. After editing Markdown in Obsidian or pulling a shared vault, use `/inmemoria:reindex`. Searches never write files or download the model. They ignore vectors for changed or deleted notes. If indexing fails, the published notes remain available through text search. Run `/inmemoria:reindex` to retry.
+
+The [FP32 multilingual-e5-base model](https://huggingface.co/intfloat/multilingual-e5-base) runs locally through ONNX Runtime WebAssembly. Embedding the query and notes sends no text to Hugging Face. The model loads on demand and is released after ten minutes of inactivity. The first indexing operation can take a while on large vaults.
+
 ## AI-friendly guide
 
 ### How it works
@@ -74,6 +85,7 @@ The notes are local files. The OpenCode model you select processes the source fi
 - **`/inmemoria:quickstart`** lists candidate paths locally and prioritizes a root README, a manifest and likely entry points. It skips files larger than 1 MiB and sends at most six excerpts, up to 2,000 UTF-8 bytes each and 10,000 bytes of source text in total. This bounds the source sample, not the total billed tokens: conversation history, instructions, tool metadata and the reply also count. No explorer sessions, historical build reports or background build are involved. The note lists the selected files and identifies partial reads. Only a full build publishes `core/exploration-coverage.md`.
 - **`/inmemoria:build-memory`** reads the selected project directory, including eligible uncommitted files. Explorers cite files by their assigned numbers; the plugin supplies paths relative to the selected root in accepted reports. A rejected report is retried independently, up to three attempts per lot, while other workers continue. If lots remain blocked, the command reports them without publishing an incomplete core. Running it again reuses accepted reports for unchanged lots. An examined lot needs no finding to count as read. The coverage note separates files read, partial reads, unread material, exclusions and unresolved questions. Once published, the initial core is not replaced by a repeated build.
 - **Ask a project question** in a new session. InMemoria starts with current knowledge and relevant initiatives and falls back to historical sessions or normal project tools. Reading does not create files.
+- **`/inmemoria:reindex`** requires both read and write permissions. The plugin splits Markdown sections to fit 512 tokens, embeds passages and queries with their respective E5 prefixes, and compares normalized 768-dimensional vectors by cosine similarity. Generated folder indexes remain searchable by keyword. Weighted reciprocal rank fusion combines the 20 best semantic matches (60%, one passage per note) with text matches (40%). A score indicates relative rank within a search, not factual confidence.
 - **`/inmemoria:review-changes`** takes one commit SHA or local branch name. For a branch, it follows first-parent history from the recorded local creation point when that identifies a range. Otherwise it examines up to 32 recent first-parent commits and reports that the selection may include inherited history. Each patch is read at its commit; surrounding code is read at the pinned tip. In multi-repository projects invoke it from inside the intended repository. Only affected subject notes and their indexes are published; a later conversation can refine them with `/inmemoria:memorize`.
 - **`/inmemoria:memorize`** records the current session, then reconciles corrections, proposals, completed changes and abandoned initiatives. Evidence in the saved session can justify revising a rule or removing an entirely obsolete core note. Abandonment or a file missing on another branch is insufficient. Session and initiative history remain readable after removal. Run the command again for a dated revision or to resume interrupted reconciliation. A session with no project relevance gets only its own memory and index entry.
 
@@ -143,7 +155,9 @@ Each project's index links to `core/`, `initiatives/` and `memories/`. The folde
 
 **Inside a repository:** An absolute setting such as `/work/Moonfen/docs/vault` uses `docs/vault/projects/Moonfen/` and `docs/vault/runs/`. Source references still start at `/work/Moonfen`; storage artifacts are excluded from exploration.
 
-**Git sharing:** You can version the vault as one repository. To share only Markdown, ignore `runs/` and commit the complete `projects/<name>/` after publication finishes. A colleague selecting the same project name can search and read recognized notes without a local checkpoint. A valid core index and the generated `core/exploration-coverage.md` protect a published core from rebuilding; indexes created by `/inmemoria:memorize` alone do not. If you also transfer `runs/`, retain the matching notes and coordinate writes: syncing copies of a lock is not distributed locking.
+**Search cache:** `models/multilingual-e5-base/` holds the shared model files. `runs/<project-key>/embeddings/` holds the passage references in `index.json` and little-endian Float32 vectors in `vectors.bin`. Both cache directories can be rebuilt with `/inmemoria:reindex`. Keep the rest of `runs/` for command history and recovery.
+
+**Git sharing:** You can version the vault as one repository. To share only Markdown, ignore `runs/` and `models/` and commit the complete `projects/<name>/` after publication finishes. A colleague selecting the same project name can search and read recognized notes without a local checkpoint. A valid core index and the generated `core/exploration-coverage.md` protect a published core from rebuilding; indexes created by `/inmemoria:memorize` alone do not. If you also transfer `runs/`, retain the matching notes and coordinate writes: syncing copies of a lock is not distributed locking.
 
 #### Moving an existing vault
 
@@ -187,8 +201,16 @@ src/
 ├── memory/                    Read and publish Markdown notes
 │   ├── notes.ts
 │   ├── drafts.ts
+│   ├── publication.ts
 │   ├── storage.ts
 │   └── markdown-homes.ts
+├── search/                    Index passages and rank notes
+│   ├── passage-index.ts
+│   ├── index-files.ts
+│   ├── hybrid-search.ts
+│   ├── embeddings.ts
+│   ├── embedding-worker.ts
+│   └── model-files.ts
 ├── project/                   Find the project and its sources
 │   ├── project-roots.ts
 │   └── checkout.ts
@@ -197,7 +219,8 @@ src/
 │   ├── tool-request.ts
 │   └── sessions.ts
 └── types/
-    └── project.ts             Shared project types
+    ├── project.ts             Shared project types
+    └── search.ts              Shared search types
 ```
 
 For example, to see what `/inmemoria:memorize` saves, start with [`memorize/remember.ts`](src/memorize/remember.ts). To see how typing that command starts the workflow, open [`opencode/commands.ts`](src/opencode/commands.ts). For the instructions the AI follows when deciding what belongs in a note, read [`briefs.ts`](src/briefs.ts).

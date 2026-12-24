@@ -1,6 +1,7 @@
 import path from "node:path"
 import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
+import { memoryPublication } from "../memory/publication.ts"
 import { projectCheckout } from "../project/checkout.ts"
 import type { ProjectHomeType, WorkRequestType } from "../types/project.ts"
 
@@ -142,7 +143,7 @@ export class Quickstart {
     const markdown = projectNotes.render({ type: "overview", title: request.title, summary: request.summary, question: request.question },
       `${request.body}\n\n## Sources examined by quickstart\n\n${scope}\n\n${sourceList.join("\n")}`)
     const changes = await projectNotes.prepareNoteChanges(this.project, [[this.overviewPath, markdown]])
-    await projectStorage.publish(this.project, { changes, checkpointName: "quickstart", checkpoint: { notePath: this.overviewPath } })
+    await memoryPublication.publish(this.project, { changes, checkpointName: "quickstart", checkpoint: { notePath: this.overviewPath } })
     return { done: true, notePath: this.overviewPath }
   }
 }

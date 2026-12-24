@@ -2,6 +2,7 @@ import path from "node:path/posix"
 import { YAML } from "bun"
 import { omitCredentials } from "../privacy.ts"
 import { projectStorage } from "./storage.ts"
+import { hybridSearch } from "../search/hybrid-search.ts"
 import type { NoteChangeType, NoteHeaderType, ProjectHomeType } from "../types/project.ts"
 
 type SearchRequestType = { query: string; history?: boolean; offset: number }
@@ -139,32 +140,20 @@ class ProjectNotes {
 
   async search(project: ProjectHomeType, request: SearchRequestType) {
     const categories = request.history ? ["memories"] : ["core", "initiatives"]
-    const terms = request.query.toLowerCase().match(/\S+/g) ?? []
-    const matches = []
+    const notes = new Map<string, string>()
 
     for (const category of categories) {
-      const notes = await projectStorage.listNotes(project, category)
+      const published = await projectStorage.listNotes(project, category)
 
-      for (const [notePath, markdown] of notes) {
-        const score = this.countMatchingTerms(markdown.toLowerCase(), terms)
-
-        if (score === 0) continue
-
-        const header = this.header(markdown)
-        const passage = this.findFirstMatchingPassage(markdown, terms)
-        matches.push({ notePath, title: header.title, summary: header.summary, passage, score })
-      }
+      for (const [notePath, markdown] of published) notes.set(notePath, markdown)
 
     }
 
-    matches.sort((firstMatch, secondMatch) => {
-
-      if (firstMatch.score !== secondMatch.score) return secondMatch.score - firstMatch.score
-
-      return firstMatch.notePath.localeCompare(secondMatch.notePath)
+    const matches = await hybridSearch.rank(project, request.query, notes)
+    return matches.slice(request.offset, request.offset + 20).map(match => {
+      const { title, summary } = this.header(notes.get(match.notePath)!)
+      return { ...match, title, summary }
     })
-
-    return matches.slice(request.offset, request.offset + 20)
   }
 
   private unlinkRemovedSubjectsIn(removedSubjects: Set<string>, notesTarget: Map<string, string>) {
@@ -304,37 +293,6 @@ class ProjectNotes {
 
     }
 
-  }
-
-  private countMatchingTerms(searchableText: string, terms: string[]) {
-    let matchingTermCount = 0
-
-    for (const term of terms) {
-
-      if (searchableText.includes(term)) matchingTermCount++
-
-    }
-
-    return matchingTermCount
-  }
-
-  private findFirstMatchingPassage(markdown: string, terms: string[]) {
-
-    for (const line of markdown.split("\n")) {
-
-      if (line.startsWith("summary:")) continue
-
-      const searchableLine = line.toLowerCase()
-
-      for (const term of terms) {
-
-        if (searchableLine.includes(term)) return line.slice(0, 400)
-
-      }
-
-    }
-
-    return undefined
   }
 
   private preserveNavigationQuestion(previous: string | undefined, markdown: string) {

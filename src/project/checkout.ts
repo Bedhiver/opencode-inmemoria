@@ -3,6 +3,7 @@ import { lstat, readdir, realpath } from "node:fs/promises"
 import type { Dirent } from "node:fs"
 import path from "node:path"
 import { projectRoots } from "./project-roots.ts"
+import { embeddingModelName } from "../search/model-files.ts"
 import { omitCredentials } from "../privacy.ts"
 import type { MemoryOptionsType, ProjectHomeType } from "../types/project.ts"
 
@@ -103,7 +104,10 @@ class ProjectCheckout {
   }
 
   private sourceScope(project: ProjectHomeType) {
-    const memoryDirectories = [project.notesDirectory, path.join(project.storageDirectory, "projects"), path.join(project.storageDirectory, "runs")]
+    const memoryDirectories = [
+      project.notesDirectory, path.join(project.storageDirectory, "projects"), path.join(project.storageDirectory, "runs"),
+      path.join(project.storageDirectory, "models", embeddingModelName)
+    ]
 
     if (project.storageDirectory.startsWith(project.checkout + path.sep)) memoryDirectories.push(project.storageDirectory)
 

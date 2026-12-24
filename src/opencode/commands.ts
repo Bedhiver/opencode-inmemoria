@@ -12,6 +12,7 @@ import { RememberedSession } from "../memorize/remember.ts"
 import { ChangeReview } from "../review-changes/review-changes.ts"
 import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
+import { memoryPublication } from "../memory/publication.ts"
 import { buildBrief, publishedReferenceBrief, quickstartBrief, rememberBrief, retrievalBrief, reviewBrief } from "../briefs.ts"
 import type { CommandGrantType, ExplorerCoverageType, WorkRequestType, ExplorerAccessType, ProjectHomeType } from "../types/project.ts"
 import { ToolRequest } from "./tool-request.ts"
@@ -70,6 +71,7 @@ export class MemoryCommands {
       editor.add({ name: "inmemoria:quickstart", description: "Create a starter overview from a small selection of sources", execute: invocation => this.startCommand("quickstart", invocation) })
       editor.add({ name: "inmemoria:memorize", description: "Save this session and reconcile project knowledge", execute: invocation => this.startCommand("remember", invocation) })
       editor.add({ name: "inmemoria:review-changes", description: "Update project memory from a commit SHA or local branch name", execute: invocation => this.startCommand("review-changes", invocation) })
+      editor.add({ name: "inmemoria:reindex", description: "Refresh local semantic search for all published notes", execute: invocation => this.reindexMemory(invocation) })
 
     })
     await this.context.tool.transform(editor => {
@@ -221,6 +223,18 @@ export class MemoryCommands {
 
   }
 
+  private async reindexMemory(invocation: CommandInvocation) {
+    const session = await this.context.session.get({ sessionID: invocation.sessionID })
+    const project = await projectCheckout.locate(session.location.directory, this.context.options)
+    await this.requireProjectPermission(session, project, "read")
+    await this.requireProjectPermission(session, project, "write")
+    const indexed = await memoryPublication.reindex(project, () => this.requireInvokingProject({ session, project }))
+    await this.context.session.synthetic({
+      sessionID: session.id, delivery: invocation.delivery, resume: false,
+      text: `Semantic index refreshed: ${indexed.notes} notes, ${indexed.passages} passages. Markdown unchanged.`
+    })
+  }
+
   private async startCommand(command: ActiveCommandType["command"], invocation: CommandInvocation) {
     const cutoff = Date.now()
     const session = await this.context.session.get({ sessionID: invocation.sessionID })
@@ -230,7 +244,7 @@ export class MemoryCommands {
     await history.connect(session)
     const grant = { commandId: crypto.randomUUID(), command, session, project, history, cutoff }
     const workflow = this.createCommandWorkflow({ command, invocation, history }, grant)
-    const commandEntry = await projectStorage.resumePublicationAndApplyCommandChange(project, () => this.requireInvokingProject(grant), async () => await workflow.begin())
+    const commandEntry = await memoryPublication.resumePublicationAndApplyCommandChange(project, () => this.requireInvokingProject(grant), async () => await workflow.begin())
     const isComplete = this.isCommandComplete(commandEntry)
 
     if (command === "quickstart" && isComplete && "notePath" in commandEntry) {
@@ -290,7 +304,7 @@ export class MemoryCommands {
     if (!parent || !explorer || parent.workflow !== explorer.workflow) throw new Error("Report submission is restricted to the current assigned explorer.")
 
     await this.requireProjectPermission(parent.session, parent.project, "write")
-    return projectStorage.resumePublicationAndApplyCommandChange(parent.project, async () => {
+    return memoryPublication.resumePublicationAndApplyCommandChange(parent.project, async () => {
       await this.requireInvokingProject(parent)
 
       if (!await this.isInvokingTurn(parent)) throw new Error("The parent build is no longer active.")
@@ -312,7 +326,7 @@ export class MemoryCommands {
       if (!grant || !this.isSameMemory(project, grant.project)) throw new Error("No active command for this session and Markdown home.")
 
       await this.requireProjectPermission(session, project, "write")
-      return projectStorage.resumePublicationAndApplyCommandChange(project, async () => {
+      return memoryPublication.resumePublicationAndApplyCommandChange(project, async () => {
         await this.requireInvokingProject(grant)
 
         if (!await this.isInvokingTurn(grant)) throw new Error("This turn is not the invoking command.")
@@ -348,7 +362,7 @@ export class MemoryCommands {
     return { notePath, noteUrl: pathToFileURL(path.join(project.notesDirectory, notePath)).href, displayName: project.displayName, checkout: project.checkout, text: markdown.slice(offset, end), next: end < markdown.length ? end : null }
   }
 
-  private async requireInvokingProject(grant: CommandGrantType) {
+  private async requireInvokingProject(grant: Pick<CommandGrantType, "session" | "project">) {
     const currentSession = await this.context.session.get({ sessionID: grant.session.id })
 
     if (currentSession.location.directory !== grant.session.location.directory) throw new Error("The invoking session moved. Start the command again.")

@@ -1,5 +1,6 @@
 import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
+import { memoryPublication } from "../memory/publication.ts"
 import { referenceDrafts } from "../memory/drafts.ts"
 import type { SessionHistory } from "../opencode/sessions.ts"
 import type { CommandGrantType, NoteChangeType, TranscriptEntryType, WorkRequestType } from "../types/project.ts"
@@ -213,7 +214,7 @@ export class RememberedSession {
     const markdown = projectNotes.render({ ...header, lastMessageId }, `${previousBody}\n\n## Revision ${revisionTimestamp}\n\n${request.body}`)
     const changes = await projectNotes.prepareNoteChanges(project, [[this.memoryPath, markdown]])
     const checkpoint = { lastMessageId, compactionCount: this.compactionCount, pending: true, drafts: {}, archives: [], baseline: this.baseline }
-    await projectStorage.publish(project, { changes, checkpointName: this.checkpointName, checkpoint })
+    await memoryPublication.publish(project, { changes, checkpointName: this.checkpointName, checkpoint })
     return { memory: this.memoryPath, lastMessageId, pending: true, instruction: "Reconcile the saved revision, then finish." }
   }
 
@@ -262,7 +263,7 @@ export class RememberedSession {
 
     const changes = await projectNotes.prepareNoteChanges(project, edits, revision.archives)
     const checkpoint: SessionRevisionType = { lastMessageId: revision.lastMessageId, compactionCount: revision.compactionCount, pending: false }
-    await projectStorage.publish(project, { changes, checkpointName: this.checkpointName, checkpoint })
+    await memoryPublication.publish(project, { changes, checkpointName: this.checkpointName, checkpoint })
     this.baseline = await referenceDrafts.readNoteFingerprints(project)
     const remainingWork = await this.describeRemainingWork(checkpoint)
     return { ...remainingWork, changed: this.listWrittenNotePaths(changes), removed: removedCorePaths, memory: this.memoryPath }

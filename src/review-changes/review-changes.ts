@@ -1,6 +1,6 @@
 import { referenceDrafts } from "../memory/drafts.ts"
 import { projectNotes } from "../memory/notes.ts"
-import { projectStorage } from "../memory/storage.ts"
+import { memoryPublication } from "../memory/publication.ts"
 import { ReviewRevisions } from "./review-revisions.ts"
 import type { CommandGrantType, WorkRequestType } from "../types/project.ts"
 
@@ -44,7 +44,7 @@ export class ChangeReview {
     const changedNotes = changes.map(([notePath]) => notePath).filter(notePath => this.drafts.has(notePath))
     const receipt = { done: true, comparison: this.comparison, changedNotes }
 
-    if (changedNotes.length) await projectStorage.publish(project, { changes, checkpointName: "last-change-review", checkpoint: receipt })
+    if (changedNotes.length) await memoryPublication.publish(project, { changes, checkpointName: "last-change-review", checkpoint: receipt })
 
     return receipt
   }

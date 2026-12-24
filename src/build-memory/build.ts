@@ -7,6 +7,7 @@ import { explorerBrief } from "../briefs.ts"
 import { referenceDrafts } from "../memory/drafts.ts"
 import { projectNotes } from "../memory/notes.ts"
 import { projectStorage } from "../memory/storage.ts"
+import { memoryPublication } from "../memory/publication.ts"
 import { explorerReportReader } from "./explorer-report.ts"
 import { PublishedReferenceUpdate } from "./published-reference.ts"
 import { BusinessQuestions } from "./business-questions.ts"
@@ -451,7 +452,7 @@ export class InitialReference {
     }
     edits.set("core/exploration-coverage.md", projectNotes.render({ type: "coverage", title: "Initial exploration coverage", summary: "See which working-copy sources support this reference and which questions remain open." }, sections.join("\n\n")))
     const changes = await projectNotes.prepareNoteChanges(project, edits)
-    await projectStorage.publish(project, { changes, checkpointName: "build", checkpoint: { ...build, drafts: {}, completed: true, businessQuestionsReviewed: true } })
+    await memoryPublication.publish(project, { changes, checkpointName: "build", checkpoint: { ...build, drafts: {}, completed: true, businessQuestionsReviewed: true } })
     return { done: true, counts, root: "core/index.md", coverage: "core/exploration-coverage.md", changed: changes.map(([notePath]) => notePath) }
   }
 

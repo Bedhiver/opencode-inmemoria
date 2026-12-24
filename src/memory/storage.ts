@@ -1,31 +1,10 @@
 import { file } from "bun"
 import { lstat, mkdir, readdir } from "node:fs/promises"
 import path from "node:path"
-import lockfile from "proper-lockfile"
 import writeAtomic from "write-file-atomic"
-import { markdownHomes } from "./markdown-homes.ts"
-import type { NoteChangeType, ProjectHomeType } from "../types/project.ts"
-
-type PublicationType = { changes: NoteChangeType[]; checkpointName: string; checkpoint: object; markdownHome?: string }
+import type { ProjectHomeType, PublicationType } from "../types/project.ts"
 
 class ProjectStorage {
-  async resumePublicationAndApplyCommandChange<T>(project: ProjectHomeType, requireCurrentCommand: () => Promise<void>, applyCommandChange: () => Promise<T>) {
-    await mkdir(project.commandStateDirectory, { recursive: true, mode: 0o700 })
-    const release = await lockfile.lock(project.commandStateDirectory, { retries: { retries: 15, minTimeout: 40, maxTimeout: 500 } })
-
-    try {
-      await requireCurrentCommand()
-      await markdownHomes.register(project)
-      const journal = await this.readState<PublicationType>(project, "publication")
-
-      if (journal) await this.publishJournaledChanges(project, journal)
-
-      return await applyCommandChange()
-    } finally {
-      await release()
-    }
-  }
-
   async readState<T>(project: ProjectHomeType, name: string): Promise<T | null> {
     const text = await this.readOptionalText(path.join(project.commandStateDirectory, `${name}.json`))
     return text === null ? null : JSON.parse(text)
@@ -33,12 +12,6 @@ class ProjectStorage {
 
   async saveState(project: ProjectHomeType, name: string, checkpoint: object) {
     await writeAtomic(path.join(project.commandStateDirectory, `${name}.json`), JSON.stringify(checkpoint), { mode: 0o600 })
-  }
-
-  async publish(project: ProjectHomeType, publication: PublicationType) {
-    const journal = { ...publication, markdownHome: path.relative(project.storageDirectory, project.notesDirectory).split(path.sep).join("/") }
-    await this.saveState(project, "publication", journal)
-    await this.publishJournaledChanges(project, journal)
   }
 
   async requirePublished(project: ProjectHomeType) {
@@ -91,7 +64,7 @@ class ProjectStorage {
     return notes
   }
 
-  private async publishJournaledChanges(project: ProjectHomeType, publication: PublicationType) {
+  async publishJournaledChanges(project: ProjectHomeType, publication: PublicationType) {
     const originalHome = path.resolve(project.storageDirectory, publication.markdownHome ?? path.join("projects", project.projectKey))
 
     if (originalHome !== project.notesDirectory) throw new Error(`Resume the pending publication at its original Markdown home: ${originalHome}.`)
