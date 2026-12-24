@@ -33,7 +33,7 @@
 
 **On a small budget?** `quickstart` creates one short note with the project's purpose, an annotated map, useful entry points and the limits of what was examined. As you work, use `/inmemoria:memorize` to add the rules and decisions your team actually discusses. A full build is optional: you can request it later without deleting the starter note or the knowledge added in the meantime.
 
-**Already have notes?** Run `/inmemoria:reindex` once per project after upgrading to E5 Base. InMemoria ignores incompatible indexes and uses keyword search until the new index is ready. The first indexing operation downloads about 1.13 GB of model and tokenizer files from Hugging Face, shared across projects in the same vault. Subsequent searches work offline. No API key, database or separate service is required.
+**Already have notes?** Run `/inmemoria:reindex` once per project after upgrading to [1.4.0](CHANGELOG.md). InMemoria uses keyword search until the new index is ready. The first indexing operation downloads about 1.13 GB of model and tokenizer files from Hugging Face, shared across projects in the same vault. Subsequent searches work offline. No API key, database or separate service is required.
 
 ### When does it remember something?
 
