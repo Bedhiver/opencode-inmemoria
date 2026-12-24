@@ -41,8 +41,11 @@ const tools = {
   },
   search: {
     name: "inmemoria_search",
-    description: "Search current knowledge and initiatives. Set history only for remembered sessions.",
-    properties: { query: textField, history: { type: "boolean" }, offset: offsetField }, required: ["query"]
+    description: "Search current knowledge and initiatives in English. Set history only for remembered sessions.",
+    properties: {
+      query: { ...textField, description: "English query for both keyword and semantic search. Keep identifiers, paths, names and domain terms unchanged." },
+      history: { type: "boolean" }, offset: offsetField
+    }, required: ["query"]
   },
   work: {
     name: "inmemoria_work",

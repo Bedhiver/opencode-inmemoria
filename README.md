@@ -72,7 +72,9 @@ The notes are local files. The OpenCode model you select processes the source fi
 
 ### Searching notes
 
-You can ask a question in French and find a related passage in an English note. InMemoria always combines semantic search with keyword matching when the index is available. It gives exact technical identifiers such as `src/memory/notes.ts` priority. `inmemoria_search` searches `core/` and `initiatives/` by default. `history: true` searches only saved sessions in `memories/`.
+Ask questions in your preferred language. InMemoria instructs the assistant to formulate every `inmemoria_search` query in English, including follow-up and history searches, and to answer in your language. Identifiers, paths, names and established domain terms keep their original spelling. Keyword matching and the embedding model receive the same English query. Exact transcript lookups during `/inmemoria:memorize` use the original wording.
+
+InMemoria combines semantic search with keyword matching when the index is available. It gives exact technical identifiers such as `src/memory/notes.ts` priority. `inmemoria_search` searches `core/` and `initiatives/` by default. `history: true` searches only saved sessions in `memories/`.
 
 Publishing notes automatically refreshes the index and reuses embeddings for unchanged passages. After editing Markdown in Obsidian or pulling a shared vault, use `/inmemoria:reindex`. Searches never write files or download the model. They ignore vectors for changed or deleted notes. If indexing fails, the published notes remain available through text search. Run `/inmemoria:reindex` to retry.
 
